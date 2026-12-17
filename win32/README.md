@@ -43,7 +43,9 @@ From the **MSYS2 UCRT64** shell (after `build.sh`):
 ./win32/package.sh
 ```
 This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~80 MB) containing:
-- `openscada.exe`, `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
+- `openscada.exe` (Windows GUI subsystem — launches with no console window)
+- `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
+- `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
 - `modules/` (`ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
 - Qt5 runtime DLLs, platform/style/imageformats/printsupport plugins, `qt.conf`
 - `oscada.xml` (copied from `win32/oscada_client.xml`), `icons/`, `locale/`
@@ -52,7 +54,7 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~80 MB) 
 The folder can be copied to any 64-bit Windows machine without installing MSYS2 or Qt.
 
 ## Running & Connecting to Remote OpenSCADA Stations
-1. Launch `openscada.exe` (or `openscada.bat`; use `openscada_debug.bat` for verbose console logs).
+1. Launch `openscada.exe` (or `openscada.bat`) for a clean GUI launch without a console window. Use `openscada_debug.bat` (or `openscada_con.exe --help`) for console logs or CLI options.
 2. In **QTStarter**, open **QTCfg** or **Vision**:
    - **Add a remote station in GUI:** open **QTCfg** -> **Transports** -> **External hosts** -> add host (`Transport = Sockets`, `Address = TCP:<ip>:10005`, remote user/password) and click **Save** (saved directly into `oscada.xml`).
    - **Or edit `oscada.xml` directly:** uncomment and edit the `<fld .../>` entry inside `<node id="sub_Transport"><tbl id="ExtTansp">`.

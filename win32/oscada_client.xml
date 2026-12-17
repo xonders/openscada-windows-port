@@ -9,9 +9,10 @@
     <station id="WinClient">
 	<prm id="StName">OpenSCADA Windows Client</prm>
 	<prm id="WorkDB">&lt;cfg&gt;</prm>
-	<!-- LogTarget: 2 = stdout, 8 = memory archive buffer (10 = stdout + buffer) -->
-	<prm id="LogTarget">10</prm>
-	<!-- Default MessLev is 2 (Notice). Uncomment to override CLI --messLev: -->
+	<!-- Default LogTarget on Windows is 8 (memory archive buffer).
+	     Uncomment to force stdout+buffer (10) or override via CLI --log=10: -->
+	<!-- <prm id="LogTarget">8</prm> -->
+	<!-- Default MessLev is 1 (Info). Uncomment to override CLI --messLev: -->
 	<!-- <prm id="MessLev">2</prm> -->
 	<!-- Uncomment to force UI language (otherwise follows Windows user locale): -->
 	<!-- <prm id="Lang">uk_UA.UTF-8</prm> -->

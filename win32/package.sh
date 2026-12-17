@@ -25,6 +25,9 @@ mkdir -p "${PKG_DIR}/modules" "${PKG_DIR}/icons" "${PKG_DIR}/locale"
 
 echo "==> Copying OpenSCADA binaries and modules"
 cp -f "${DIST_DIR}/bin/openscada.exe" "${PKG_DIR}/"
+if [[ -f "${DIST_DIR}/bin/openscada_con.exe" ]]; then
+    cp -f "${DIST_DIR}/bin/openscada_con.exe" "${PKG_DIR}/"
+fi
 cp -f "${DIST_DIR}/bin/liboscada.dll" "${PKG_DIR}/"
 cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
 
@@ -112,12 +115,15 @@ done
 if [[ "${STRIP_BINARIES}" == "1" ]]; then
     echo "==> Stripping debug symbols from OpenSCADA binaries in portable bundle"
     strip --strip-unneeded "${PKG_DIR}/openscada.exe" "${PKG_DIR}/liboscada.dll" "${PKG_DIR}/modules/"*.dll
+    if [[ -f "${PKG_DIR}/openscada_con.exe" ]]; then
+        strip --strip-unneeded "${PKG_DIR}/openscada_con.exe"
+    fi
 fi
 
 echo "==> Writing Windows batch launchers"
 printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "%%~dp0openscada.exe" --config="%%~dp0oscada.xml" %%*\r\n' \
     > "${PKG_DIR}/openscada.bat"
-printf '@echo off\r\ncd /d "%%~dp0"\r\n"%%~dp0openscada.exe" --config="%%~dp0oscada.xml" --messLev=1 --log=2 %%*\r\npause\r\n' \
+printf '@echo off\r\ncd /d "%%~dp0"\r\n"%%~dp0openscada_con.exe" --config="%%~dp0oscada.xml" --messLev=1 --log=10 %%*\r\npause\r\n' \
     > "${PKG_DIR}/openscada_debug.bat"
 
 echo "==> Portable bundle ready:"
