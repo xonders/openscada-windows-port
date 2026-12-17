@@ -1,0 +1,306 @@
+//OpenSCADA file: win32_compat.cpp
+/***************************************************************************
+ *   Windows (MinGW-w64 / UCRT64) compatibility layer for OpenSCADA        *
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; version 2 of the License.               *
+ ***************************************************************************/
+
+#ifdef _WIN32
+
+#ifndef WIN32_LEAN_AND_MEAN
+# define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+# define NOMINMAX
+#endif
+
+#include <winsock2.h>
+#include <windows.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "win32_compat.h"
+
+static LONG s_wsaRefCnt = 0;
+
+extern "C" {
+
+int oscd_win32_uname( struct oscd_utsname *buf )
+{
+    if(!buf) return -1;
+    memset(buf, 0, sizeof(*buf));
+
+    strncpy(buf->sysname, "Windows", sizeof(buf->sysname) - 1);
+
+    DWORD hostSz = sizeof(buf->nodename) - 1;
+    if(!GetComputerNameA(buf->nodename, &hostSz))
+	strncpy(buf->nodename, "localhost", sizeof(buf->nodename) - 1);
+
+    // Query real OS version via RtlGetVersion (avoids GetVersionEx manifest capping)
+    typedef LONG (WINAPI *RtlGetVersionPtr)(PRTL_OSVERSIONINFOW);
+    HMODULE hNtdll = GetModuleHandleA("ntdll.dll");
+    RTL_OSVERSIONINFOW rovi;
+    memset(&rovi, 0, sizeof(rovi));
+    rovi.dwOSVersionInfoSize = sizeof(rovi);
+    if(hNtdll) {
+	RtlGetVersionPtr fn = (RtlGetVersionPtr)GetProcAddress(hNtdll, "RtlGetVersion");
+	if(fn && fn(&rovi) == 0) {
+	    snprintf(buf->release, sizeof(buf->release), "%lu.%lu.%lu",
+		(unsigned long)rovi.dwMajorVersion, (unsigned long)rovi.dwMinorVersion, (unsigned long)rovi.dwBuildNumber);
+	    snprintf(buf->version, sizeof(buf->version), "Build %lu", (unsigned long)rovi.dwBuildNumber);
+	}
+    }
+    if(!buf->release[0]) strncpy(buf->release, "10.0", sizeof(buf->release) - 1);
+
+    SYSTEM_INFO si;
+    GetNativeSystemInfo(&si);
+    switch(si.wProcessorArchitecture) {
+	case PROCESSOR_ARCHITECTURE_AMD64: strncpy(buf->machine, "x86_64", sizeof(buf->machine) - 1); break;
+	case PROCESSOR_ARCHITECTURE_ARM64: strncpy(buf->machine, "aarch64", sizeof(buf->machine) - 1); break;
+	case PROCESSOR_ARCHITECTURE_INTEL: strncpy(buf->machine, "i686", sizeof(buf->machine) - 1); break;
+	default: strncpy(buf->machine, "unknown", sizeof(buf->machine) - 1); break;
+    }
+
+    return 0;
+}
+
+int oscd_win32_setenv( const char *name, const char *value, int overwrite )
+{
+    if(!name || !name[0]) return -1;
+    if(!overwrite && getenv(name) != NULL) return 0;
+    return _putenv_s(name, value ? value : "") == 0 ? 0 : -1;
+}
+
+int oscd_win32_unsetenv( const char *name )
+{
+    if(!name || !name[0]) return -1;
+    return _putenv_s(name, "") == 0 ? 0 : -1;
+}
+
+static bool parse_uint( const char *&s, int maxDigits, int minVal, int maxVal, int &out )
+{
+    if(!isdigit((unsigned char)*s)) return false;
+    int val = 0, cnt = 0;
+    while(cnt < maxDigits && isdigit((unsigned char)*s)) {
+	val = val * 10 + (*s - '0');
+	++s;
+	++cnt;
+    }
+    if(val < minVal || val > maxVal) return false;
+    out = val;
+    return true;
+}
+
+static int match_name( const char *&s, const char *const *names, int count )
+{
+    for(int i = 0; i < count; ++i) {
+	size_t len = strlen(names[i]);
+	if(strncasecmp(s, names[i], len) == 0) {
+	    s += len;
+	    return i;
+	}
+    }
+    return -1;
+}
+
+char *oscd_win32_strptime( const char *s, const char *format, struct tm *tm )
+{
+    if(!s || !format || !tm) return NULL;
+
+    static const char *const abbrMonths[12] = {
+	"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"
+    };
+    static const char *const fullMonths[12] = {
+	"January","February","March","April","May","June",
+	"July","August","September","October","November","December"
+    };
+    static const char *const abbrDays[7] = { "Sun","Mon","Tue","Wed","Thu","Fri","Sat" };
+    static const char *const fullDays[7] = {
+	"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"
+    };
+
+    const char *sp = s;
+    const char *fp = format;
+    int val = 0;
+
+    while(*fp) {
+	if(isspace((unsigned char)*fp)) {
+	    while(isspace((unsigned char)*sp)) ++sp;
+	    ++fp;
+	    continue;
+	}
+	if(*fp != '%') {
+	    if(*sp != *fp) return NULL;
+	    ++sp; ++fp;
+	    continue;
+	}
+	++fp;
+	if(*fp == 'E' || *fp == 'O') ++fp; // POSIX modifiers
+	switch(*fp) {
+	    case '%':
+		if(*sp != '%') return NULL;
+		++sp; break;
+	    case 'n': case 't':
+		while(isspace((unsigned char)*sp)) ++sp;
+		break;
+	    case 'Y':
+		if(!parse_uint(sp, 4, 0, 9999, val)) return NULL;
+		tm->tm_year = val - 1900;
+		break;
+	    case 'y':
+		if(!parse_uint(sp, 2, 0, 99, val)) return NULL;
+		tm->tm_year = (val >= 69) ? val : (val + 100);
+		break;
+	    case 'm':
+		if(!parse_uint(sp, 2, 1, 12, val)) return NULL;
+		tm->tm_mon = val - 1;
+		break;
+	    case 'd': case 'e':
+		while(*fp == 'e' && isspace((unsigned char)*sp)) ++sp;
+		if(!parse_uint(sp, 2, 1, 31, val)) return NULL;
+		tm->tm_mday = val;
+		break;
+	    case 'H':
+		if(!parse_uint(sp, 2, 0, 23, val)) return NULL;
+		tm->tm_hour = val;
+		break;
+	    case 'I':
+		if(!parse_uint(sp, 2, 1, 12, val)) return NULL;
+		tm->tm_hour = val % 12;
+		break;
+	    case 'M':
+		if(!parse_uint(sp, 2, 0, 59, val)) return NULL;
+		tm->tm_min = val;
+		break;
+	    case 'S':
+		if(!parse_uint(sp, 2, 0, 60, val)) return NULL;
+		tm->tm_sec = val;
+		break;
+	    case 'p':
+		if(strncasecmp(sp, "PM", 2) == 0) {
+		    if(tm->tm_hour < 12) tm->tm_hour += 12;
+		    sp += 2;
+		} else if(strncasecmp(sp, "AM", 2) == 0) {
+		    if(tm->tm_hour == 12) tm->tm_hour = 0;
+		    sp += 2;
+		} else return NULL;
+		break;
+	    case 'b': case 'B': case 'h':
+		val = match_name(sp, fullMonths, 12);
+		if(val < 0) val = match_name(sp, abbrMonths, 12);
+		if(val < 0) return NULL;
+		tm->tm_mon = val;
+		break;
+	    case 'a': case 'A':
+		val = match_name(sp, fullDays, 7);
+		if(val < 0) val = match_name(sp, abbrDays, 7);
+		if(val < 0) return NULL;
+		tm->tm_wday = val;
+		break;
+	    case 'w':
+		if(!parse_uint(sp, 1, 0, 6, val)) return NULL;
+		tm->tm_wday = val;
+		break;
+	    case 'j':
+		if(!parse_uint(sp, 3, 1, 366, val)) return NULL;
+		tm->tm_yday = val - 1;
+		break;
+	    case 'F':
+		sp = oscd_win32_strptime(sp, "%Y-%m-%d", tm);
+		if(!sp) return NULL;
+		break;
+	    case 'T':
+		sp = oscd_win32_strptime(sp, "%H:%M:%S", tm);
+		if(!sp) return NULL;
+		break;
+	    case 'R':
+		sp = oscd_win32_strptime(sp, "%H:%M", tm);
+		if(!sp) return NULL;
+		break;
+	    case 'D':
+		sp = oscd_win32_strptime(sp, "%m/%d/%y", tm);
+		if(!sp) return NULL;
+		break;
+	    default:
+		return NULL;
+	}
+	++fp;
+    }
+
+    return (char *)sp;
+}
+
+int oscd_win32_ncpu( void )
+{
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return (si.dwNumberOfProcessors > 0) ? (int)si.dwNumberOfProcessors : 1;
+}
+
+unsigned long oscd_win32_gettid( void )
+{
+    return (unsigned long)GetCurrentThreadId();
+}
+
+int oscd_win32_set_thread_priority( int prior )
+{
+    int winPrio = THREAD_PRIORITY_NORMAL;
+    if(prior < 0)       winPrio = THREAD_PRIORITY_BELOW_NORMAL;
+    else if(prior >= 80) winPrio = THREAD_PRIORITY_HIGHEST;
+    else if(prior > 0)  winPrio = THREAD_PRIORITY_ABOVE_NORMAL;
+    return SetThreadPriority(GetCurrentThread(), winPrio) ? 0 : -1;
+}
+
+void oscd_win32_wsa_init( void )
+{
+    if(InterlockedIncrement(&s_wsaRefCnt) == 1) {
+	WSADATA wsa;
+	WSAStartup(MAKEWORD(2, 2), &wsa);
+    }
+}
+
+void oscd_win32_wsa_cleanup( void )
+{
+    if(InterlockedDecrement(&s_wsaRefCnt) == 0)
+	WSACleanup();
+}
+
+void *oscd_win32_event_create( void )
+{
+    return (void *)CreateEventA(NULL, FALSE, FALSE, NULL);
+}
+
+void oscd_win32_event_destroy( void *evt )
+{
+    if(evt) CloseHandle((HANDLE)evt);
+}
+
+void oscd_win32_event_signal( void *evt )
+{
+    if(evt) SetEvent((HANDLE)evt);
+}
+
+void oscd_win32_event_reset( void *evt )
+{
+    if(evt) ResetEvent((HANDLE)evt);
+}
+
+int oscd_win32_event_wait( void *evt, unsigned long timeout_ms )
+{
+    if(!evt) {
+	Sleep(timeout_ms);
+	return 0;
+    }
+    DWORD res = WaitForSingleObject((HANDLE)evt, (DWORD)timeout_ms);
+    if(res == WAIT_OBJECT_0) return 1;
+    if(res == WAIT_TIMEOUT)  return 0;
+    return -1;
+}
+
+} // extern "C"
+
+#endif // _WIN32
