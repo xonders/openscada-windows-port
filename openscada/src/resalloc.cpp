@@ -39,6 +39,9 @@ ResRW::ResRW( )
 ResRW::~ResRW( )
 {
     pthread_rwlock_wrlock(&rwc);
+#ifdef _WIN32
+    pthread_rwlock_unlock(&rwc);
+#endif
     pthread_rwlock_destroy(&rwc);
 }
 
