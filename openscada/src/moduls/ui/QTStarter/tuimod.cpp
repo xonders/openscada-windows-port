@@ -918,8 +918,9 @@ void StApp::timerEvent( QTimerEvent *event )
 void StApp::createTray( )
 {
     QImage ico_t;
-    if(SYS->prjNm().size())	ico_t.load(TUIS::icoGet(SYS->prjNm(),NULL,true).c_str());
-    if(ico_t.isNull() && SYS->prjCustMode())	ico_t.load(TUIS::icoGet(SYS->id(),NULL,true).c_str());
+    string ico_f;
+    if(SYS->prjNm().size() && (ico_f=TUIS::icoGet(SYS->prjNm(),NULL,true)).size())	ico_t.load(ico_f.c_str());
+    if(ico_t.isNull() && SYS->prjCustMode() && (ico_f=TUIS::icoGet(SYS->id(),NULL,true)).size())	ico_t.load(ico_f.c_str());
     if(ico_t.isNull())		ico_t.load(":/images/oscada_qt.png");
     if(!tray)	tray = new QSystemTrayIcon(QPixmap::fromImage(ico_t));
     QObject::connect(tray, SIGNAL(activated(QSystemTrayIcon::ActivationReason)), this, SLOT(trayAct(QSystemTrayIcon::ActivationReason)));
@@ -1099,14 +1100,15 @@ StartDialog::StartDialog( ) : logo(NULL), prjsLs(NULL), prjsBt(NULL), updTmr(NUL
     else setWindowTitle(_("OpenSCADA start"));
 
     QImage ico_t;
-    if(SYS->prjNm().size())	ico_t.load(TUIS::icoGet(SYS->prjNm(),NULL,true).c_str());
-    if(ico_t.isNull() && SYS->prjCustMode())	ico_t.load(TUIS::icoGet(SYS->id(),NULL,true).c_str());
+    string ico_f;
+    if(SYS->prjNm().size() && (ico_f=TUIS::icoGet(SYS->prjNm(),NULL,true)).size())	ico_t.load(ico_f.c_str());
+    if(ico_t.isNull() && SYS->prjCustMode() && (ico_f=TUIS::icoGet(SYS->id(),NULL,true)).size())	ico_t.load(ico_f.c_str());
     if(ico_t.isNull())		ico_t.load(":/images/oscada_qt.png");
     setWindowIcon(QPixmap::fromImage(ico_t));
 
     //Menu prepare
     // About "System info"
-    if(!ico_t.load(TUIS::icoGet("help",NULL,true).c_str())) ico_t.load(":/images/help.png");
+    if((ico_f=TUIS::icoGet("help",NULL,true)).empty() || !ico_t.load(ico_f.c_str())) ico_t.load(":/images/help.png");
     QAction *actAbout = new QAction(QPixmap::fromImage(ico_t),_("&About"),this);
     actAbout->setToolTip(_("Program information"));
     actAbout->setWhatsThis(_("The button for display the program information."));
@@ -1119,7 +1121,7 @@ StartDialog::StartDialog( ) : logo(NULL), prjsLs(NULL), prjsBt(NULL), updTmr(NUL
     //actQtAbout->setStatusTip(_("Press to get the Qt information."));
     connect(actQtAbout, SIGNAL(triggered()), this, SLOT(aboutQt()));
     // QTStarter manual
-    if(!ico_t.load(TUIS::icoGet("manual",NULL,true).c_str())) ico_t.load(":/images/manual.png");
+    if((ico_f=TUIS::icoGet("manual",NULL,true)).empty() || !ico_t.load(ico_f.c_str())) ico_t.load(":/images/manual.png");
     QAction *actManual = new QAction(QPixmap::fromImage(ico_t),QString(_("%1 manual")).arg(mod->modId().c_str()),this);
     actManual->setProperty("doc", "Modules/QTStarter|Modules/QTStarter");
     actManual->setShortcut(Qt::Key_F1);
@@ -1133,7 +1135,7 @@ StartDialog::StartDialog( ) : logo(NULL), prjsLs(NULL), prjsBt(NULL), updTmr(NUL
     //actManualSYS->setStatusTip(QString(_("Press for the manual %1.")).arg(PACKAGE_STRING));
     connect(actManualSYS, SIGNAL(triggered()), this, SLOT(enterManual()));
     // What is
-    if(!ico_t.load(TUIS::icoGet("contexthelp",NULL,true).c_str())) ico_t.load(":/images/contexthelp.png");
+    if((ico_f=TUIS::icoGet("contexthelp",NULL,true)).empty() || !ico_t.load(ico_f.c_str())) ico_t.load(":/images/contexthelp.png");
     QAction *actWhatIs = new QAction(QPixmap::fromImage(ico_t),_("What's &This"),this);
     actWhatIs->setShortcut(Qt::SHIFT|Qt::Key_F1);
     actWhatIs->setToolTip(_("Question about GUI elements"));
@@ -1289,11 +1291,11 @@ void StartDialog::showEvent( QShowEvent* )
 				prjsLs->height() > 3*QFontMetrics(prjsLs->font()).height());
 	if(logo) logo->setVisible(!prjsLs->verticalScrollBar() || !prjsLs->verticalScrollBar()->isVisible() ||
 				prjsLs->height() > 3*QFontMetrics(prjsLs->font()).height());
-    }
 
-    updTmr = new QTimer(this);
-    connect(updTmr, SIGNAL(timeout()), this, SLOT(updatePrjList()));
-    updTmr->start(1e3*prmWait_TM);
+	updTmr = new QTimer(this);
+	connect(updTmr, SIGNAL(timeout()), this, SLOT(updatePrjList()));
+	updTmr->start(1e3*prmWait_TM);
+    }
 }
 
 void StartDialog::closeEvent( QCloseEvent *ce )
@@ -1313,7 +1315,7 @@ bool StartDialog::eventFilter( QObject *object, QEvent *event )
 
 void StartDialog::updatePrjList( bool force, const string &stage )
 {
-    if(!force && (!isVisible() || !isActiveWindow())) return;
+    if(!prjsLs || (!force && (!isVisible() || !isActiveWindow()))) return;
 
     if(stage.empty()) {
 	prjsLs->blockSignals(true);
