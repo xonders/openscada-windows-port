@@ -1,0 +1,24 @@
+# MSYS2 UCRT64 packages required for Stage 1 (Remote Qt Client)
+# Install from MSYS2 UCRT64 shell:
+#   pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
+
+# Build system (MSYS)
+autoconf
+automake
+libtool
+make
+gettext-devel
+
+# MinGW-w64 UCRT64 toolchain
+mingw-w64-ucrt-x86_64-gcc
+mingw-w64-ucrt-x86_64-pkgconf
+
+# OpenSCADA core libraries
+mingw-w64-ucrt-x86_64-pcre2
+mingw-w64-ucrt-x86_64-zlib
+mingw-w64-ucrt-x86_64-libiconv
+mingw-w64-ucrt-x86_64-gettext-runtime
+mingw-w64-ucrt-x86_64-dlfcn
+
+# Qt5 UI (QTStarter, QTCfg, Vision)
+mingw-w64-ucrt-x86_64-qt5-base
