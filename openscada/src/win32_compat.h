@@ -65,9 +65,13 @@
 # define bswap_64(x) __builtin_bswap64(x)
 #endif
 
-// 2-argument POSIX mkdir(path, mode) wrapper; does not interfere with 1-arg QDir::mkdir(path)
+// 2-argument POSIX mkdir(path, mode) overload (avoids macro collision with QDir::mkdir)
+#ifdef __cplusplus
+inline int mkdir( const char *path, int /*mode*/ ) { return _mkdir(path); }
+#else
 static inline int oscd_win32_mkdir( const char *path, int /*mode*/ ) { return _mkdir(path); }
-#define mkdir(p, m) oscd_win32_mkdir((p), (m))
+# define mkdir(p, m) oscd_win32_mkdir((p), (m))
+#endif
 
 // Thread-safe POSIX time helpers missing in UCRT/MinGW default namespace
 static inline struct tm *oscd_win32_gmtime_r( const time_t *timep, struct tm *result ) {
