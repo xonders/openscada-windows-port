@@ -20,7 +20,9 @@
  ***************************************************************************/
 
 #include <sys/stat.h>
-#include <linux/input.h>
+#ifndef _WIN32
+# include <linux/input.h>
+#endif
 #include <fcntl.h>
 #include <errno.h>
 
@@ -2296,10 +2298,13 @@ void VisRun::Notify::commCall( string &res, string &resTp, const string &mess, c
     else
 #endif
     //Call external procedures
-    if(comIsExtScript)
+    if(comIsExtScript) {
+#ifndef _WIN32
 	// Prepare environment and execute the external script
 	system(("prcID=sesRun_"+owner()->workSess()+"_ntf"+i2s(tp)+" en="+i2s(alEn)+" doNtf=1 doRes=0 res="+resFile+" resTp="+resTp+
 	    " mess=\""+TSYS::strEncode(mess,TSYS::ShieldSymb,"\"")+"\" lang=\""+TSYS::strEncode(lang,TSYS::ShieldSymb,"\"")+"\" ./"+wcomProc).c_str());
+#endif
+    }
     else {
 	// Prepare and execute internal procedure
 	TValFunc funcV;
@@ -2368,7 +2373,13 @@ SCADAHost::~SCADAHost( )
 
 void SCADAHost::sendSIGALRM( )
 {
+#ifdef _WIN32
+    mtx.lock();
+    cond.wakeOne();
+    mtx.unlock();
+#else
     if(pid) pthread_kill(pid, SIGALRM);
+#endif
 }
 
 bool SCADAHost::reqDo( XMLNode &node, bool &idone, bool iglob )

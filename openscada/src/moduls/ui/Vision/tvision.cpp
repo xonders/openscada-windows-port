@@ -87,7 +87,7 @@ TVision::TVision( string name ) : TUI(MOD_ID), mVCAStation(dataRes()), mUserStar
     mExitLstRunPrjCls(DEF_ExitLstRunPrjCls), mDropCommonWdgStls(DEF_DropCommonWdgStls), mEndRun(false),
     mRestTime(DEF_RestoreTime), mCachePgLife(DEF_CachePgLife), mCachePgSz(DEF_CachePgSz), mScrnCnt(0)
 {
-    mVCAStation = ".";
+    mVCAStation = DEF_VCAstation;
     mod = this;
 
     modInfoMainSet(MOD_NAME, MOD_TYPE, MOD_VER, AUTHORS, DESCRIPTION, LICENSE, name);

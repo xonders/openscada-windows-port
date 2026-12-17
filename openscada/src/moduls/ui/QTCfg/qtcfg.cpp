@@ -3784,7 +3784,13 @@ void SCADAHost::userSet( const QString &iuser )
 
 void SCADAHost::sendSIGALRM( )
 {
+#ifdef _WIN32
+    mtx.lock();
+    cond.wakeOne();
+    mtx.unlock();
+#else
     if(pid) pthread_kill(pid, SIGALRM);
+#endif
 }
 
 bool SCADAHost::reqDo( XMLNode &node, bool &idone )

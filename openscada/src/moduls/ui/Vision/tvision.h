@@ -42,7 +42,11 @@
 #define DEF_DropCommonWdgStls	true
 #define DEF_CachePgLife		1
 #define DEF_CachePgSz		10
-#define DEF_VCAstation		"."
+#ifdef _WIN32
+# define DEF_VCAstation		"*"
+#else
+# define DEF_VCAstation		"."
+#endif
 #define DEF_RestoreTime		30
 
 

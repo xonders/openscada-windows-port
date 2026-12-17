@@ -33,6 +33,9 @@
 #include <QFrame>
 #include <QVBoxLayout>
 #include <QTimer>
+#ifdef _WIN32
+# include <QThread>
+#endif
 #include <QLocale>
 #include <QMessageBox>
 #include <QWhatsThis>
@@ -220,6 +223,9 @@ void TUIMod::postDisable( int flag )
 void TUIMod::perSYSCall( unsigned int cnt )
 {
     if(hideMode || runSt || !splash || splashTp == SPLSH_NULL)	return;
+#ifdef _WIN32
+    if(QtApp && QThread::currentThread() != QtApp->thread())	return;
+#endif
 
     splashSet((cnt==SPLSH_START||cnt==SPLSH_STOP)?(TUIMod::SplashFlag)cnt:splashTp);
 }
@@ -1341,10 +1347,14 @@ void StartDialog::updatePrjList( bool force, const string &stage )
 	if(!IdDir) return;
 
 	struct stat file_stat;
+#ifndef _WIN32
 	dirent	*scan_rez = NULL,
 		*scan_dirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
 
 	while(readdir_r(IdDir,scan_dirent,&scan_rez) == 0 && scan_rez) {
+#else
+	for(dirent *scan_rez = NULL; (scan_rez=readdir(IdDir)) != NULL; ) {
+#endif
 	    if(strcmp(scan_rez->d_name,"..") == 0 || strcmp(scan_rez->d_name,".") == 0) continue;
 	    //  Presenting of the project's folder
 	    if(stat((wDir+"/"+scan_rez->d_name).c_str(),&file_stat) != 0 || (file_stat.st_mode&S_IFMT) != S_IFDIR)
@@ -1381,9 +1391,12 @@ void StartDialog::updatePrjList( bool force, const string &stage )
 		isRun = true;
 	    }
 	    //  Get the backups list
+	    string bLs;
+#ifndef _WIN32
 	    vector<TVariant> prms;
 	    prms.push_back(string(bindir_full "/openscada-proj backupList ") + scan_rez->d_name);
-	    string bLs = SYS->objFuncCall("system", prms, "root").getS();
+	    bLs = SYS->objFuncCall("system", prms, "root").getS();
+#endif
 	    if(bLs.size()) {
 		int nBkps = 0;
 		for(int off = 0; TSYS::strLine(bLs,0,&off).size(); ) nBkps++;
@@ -1401,7 +1414,9 @@ void StartDialog::updatePrjList( bool force, const string &stage )
 		tit->setIcon(QPixmap::fromImage(ico));
 	}
 
+#ifndef _WIN32
 	free(scan_dirent);
+#endif
 	closedir(IdDir);
     }
 }
