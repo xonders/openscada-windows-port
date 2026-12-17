@@ -1,0 +1,92 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2023-06-24 16:09+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Archiver on the DB"
+msgstr ""
+
+msgid "Roman Savochenko"
+msgstr ""
+
+msgid "The archiver module. Provides functions for messages and values archiving to the DB."
+msgstr ""
+
+#, c-format
+msgid "Error checking the value archiver '%s'."
+msgstr ""
+
+msgid "In minutes"
+msgstr ""
+
+msgid "Time, seconds"
+msgstr ""
+
+msgid "Time, microseconds"
+msgstr ""
+
+msgid "Category"
+msgstr ""
+
+msgid "Message"
+msgstr ""
+
+msgid "Level"
+msgstr ""
+
+#, c-format
+msgid "Error enabling the target DB: %s"
+msgstr ""
+
+msgid "The archive is not started!"
+msgstr ""
+
+msgid "Archiving time"
+msgstr ""
+
+msgid "Additional options"
+msgstr ""
+
+msgid "Archive size, days"
+msgstr ""
+
+msgid "Set to 0 to disable this limit and to rise some the performance."
+msgstr ""
+
+msgid "To form time as a string"
+msgstr ""
+
+msgid "Only for databases that support such by means of specific data types like \"datetime\" in MySQL."
+msgstr ""
+
+msgid "Unique and non duple messages for time and category only"
+msgstr ""
+
+msgid "Otherwise the message field is included to the primary key and is limited in 255 symbols."
+msgstr ""
+
+msgid "Mark, time/(10*per)"
+msgstr ""
+
+msgid "Grouping limit of the parameters"
+msgstr ""
+
+msgid "Enables for grouping arhivator's parameters in single table. Set to '0' for one table per parameter."
+msgstr ""
+
+msgid "Value"
+msgstr ""

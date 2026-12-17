@@ -1,0 +1,34 @@
+# Enforce LF line endings for cross-platform sources, Autotools, and shell scripts
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.ac text eol=lf
+*.am text eol=lf
+*.m4 text eol=lf
+*.in text eol=lf
+*.mk text eol=lf
+configure text eol=lf
+config.guess text eol=lf
+config.sub text eol=lf
+depcomp text eol=lf
+install-sh text eol=lf
+ltmain.sh text eol=lf
+missing text eol=lf
+ylwrap text eol=lf
+
+# Windows batch/PowerShell scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.ico binary
+*.jpg binary
+*.gif binary
+*.pdf binary
+*.a binary
+*.so binary
+*.dll binary
+*.exe binary
+*.mo binary
+*.db binary

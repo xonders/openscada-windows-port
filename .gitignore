@@ -1,0 +1,38 @@
+# Local documentation (excluded to keep repository lightweight)
+/doc/
+
+# Out-of-tree Windows build and distribution outputs
+/build-win32/
+/dist-win32/
+
+# Generated configure/build files if accidentally created in-tree
+openscada/src/config.h
+openscada/src/stamp-h1
+openscada/config.log
+openscada/config.status
+openscada/libtool
+openscada/openscada.pc
+openscada/autom4te.cache/
+*.o
+*.lo
+*.la
+*.dll
+*.exe
+*.a.tmp
+.deps/
+.libs/
+
+# Generated Qt moc/rcc files
+moc_*.cpp
+qrc_*.cpp
+
+# Generated SQLite DBs from SQL dumps
+data/LibsDB/*.db
+data/ModelsDB/*/*.db
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

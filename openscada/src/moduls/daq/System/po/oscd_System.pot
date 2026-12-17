@@ -1,0 +1,438 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-09-28 16:53+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "System"
+msgstr ""
+
+msgid ""
+"Load whole, system, user, idle\n"
+"In %"
+msgstr ""
+
+#, c-format
+msgid "Closing the file %p error '%s (%d)'!"
+msgstr ""
+
+msgid "Frequency: driver"
+msgstr ""
+
+msgid "Frequency: governor"
+msgstr ""
+
+msgid ""
+"Frequency: current\n"
+"In MHz"
+msgstr ""
+
+msgid ""
+"Frequency: minimum, set\n"
+"In MHz"
+msgstr ""
+
+msgid ""
+"Frequency: maximum, set\n"
+"In MHz"
+msgstr ""
+
+msgid "Model name"
+msgstr ""
+
+msgid "MHz"
+msgstr ""
+
+msgid "BogoMIPS"
+msgstr ""
+
+msgid "MHz at rdtsc"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Total (GB)"
+msgstr ""
+
+msgid "Used (GB)"
+msgstr ""
+
+msgid "Free (GB)"
+msgstr ""
+
+msgid "Total file nodes"
+msgstr ""
+
+msgid "Used file nodes"
+msgstr ""
+
+msgid "Free file nodes"
+msgstr ""
+
+msgid "10:Mountpoint isn't available."
+msgstr ""
+
+msgid "Read (B)"
+msgstr ""
+
+msgid "Read speed (B/s)"
+msgstr ""
+
+msgid "Write (B)"
+msgstr ""
+
+msgid "Write speed (B/s)"
+msgstr ""
+
+msgid "10:Device is not available."
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Measure unit"
+msgstr ""
+
+msgid "Temperature"
+msgstr ""
+
+msgid "Parameter Hddtemp"
+msgstr ""
+
+msgid "Free (KiB)"
+msgstr ""
+
+msgid "Total (KiB)"
+msgstr ""
+
+msgid "Used (KiB)"
+msgstr ""
+
+msgid "Buffers (KiB)"
+msgstr ""
+
+msgid "Cached (KiB)"
+msgstr ""
+
+msgid "Swap free (KiB)"
+msgstr ""
+
+msgid "Swap total (KiB)"
+msgstr ""
+
+msgid "Swap used (KiB)"
+msgstr ""
+
+msgid "Received (B)"
+msgstr ""
+
+msgid "Receive speed (B/s)"
+msgstr ""
+
+msgid "Transmitted (B)"
+msgstr ""
+
+msgid "Transmit speed (B/s)"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Technology"
+msgstr ""
+
+msgid "Scope"
+msgstr ""
+
+msgid "Present"
+msgstr ""
+
+msgid "Manufacturer, model, SN"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Online"
+msgstr ""
+
+msgid "Health"
+msgstr ""
+
+msgid "Capacity"
+msgstr ""
+
+msgid "Capacity level"
+msgstr ""
+
+msgid ""
+"Charge now, full, design\n"
+"In Ah"
+msgstr ""
+
+msgid ""
+"Energy now, full, design\n"
+"In Ah"
+msgstr ""
+
+msgid "Voltage"
+msgstr ""
+
+msgid "Voltage minimum design"
+msgstr ""
+
+msgid "Cycle count"
+msgstr ""
+
+msgid ""
+"Power\n"
+"In Watts"
+msgstr ""
+
+msgid ""
+"Current\n"
+"In mAmpers"
+msgstr ""
+
+msgid ""
+"Temperature\n"
+"In degC"
+msgstr ""
+
+msgid "Time to empty now, average"
+msgstr ""
+
+msgid "Time to full"
+msgstr ""
+
+msgid "Charge threshold start, stop"
+msgstr ""
+
+msgid "Charge control threshold start, end"
+msgstr ""
+
+msgid "User loading (%)"
+msgstr ""
+
+msgid "System loading (%)"
+msgstr ""
+
+msgid "Number of file descriptor slots currently"
+msgstr ""
+
+msgid "Peak virtual memory size (KiB)"
+msgstr ""
+
+msgid "Virtual memory size (KiB)"
+msgstr ""
+
+msgid "Locked memory size (KiB)"
+msgstr ""
+
+msgid "Pinned memory size (KiB)"
+msgstr ""
+
+msgid "Peak resident set size (KiB)"
+msgstr ""
+
+msgid "Resident set size (KiB)"
+msgstr ""
+
+msgid "Size of resident anonymous memory (KiB)"
+msgstr ""
+
+msgid "Size of resident file mappings (KiB)"
+msgstr ""
+
+msgid "Size of resident shared memory (KiB)"
+msgstr ""
+
+msgid "Size of data segment (KiB)"
+msgstr ""
+
+msgid "Size of stack segment (KiB)"
+msgstr ""
+
+msgid "Size of text segment (KiB)"
+msgstr ""
+
+msgid "Shared library code size (KiB)"
+msgstr ""
+
+msgid "Page table entries size (KiB)"
+msgstr ""
+
+msgid "Swapped-out virtual memory size by anonymous private pages (KiB)"
+msgstr ""
+
+msgid "Size of hugetlb memory portions (KiB)"
+msgstr ""
+
+msgid "Number of threads in process"
+msgstr ""
+
+msgid "Number of processes"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+#, c-format
+msgid "Connected=%d; Active=%d; Busy=%d; Error=%d"
+msgstr ""
+
+msgid "Property "
+msgstr ""
+
+#, c-format
+msgid "Closing the pipe %p error '%s (%d)'!"
+msgstr ""
+
+msgid "Sensors"
+msgstr ""
+
+msgid "UPS"
+msgstr ""
+
+#, c-format
+msgid "REQ -> '%s'"
+msgstr ""
+
+#, c-format
+msgid "RESP -> '%s'"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Full seconds"
+msgstr ""
+
+msgid "Seconds"
+msgstr ""
+
+msgid "Minutes"
+msgstr ""
+
+msgid "Hours"
+msgstr ""
+
+msgid "Days"
+msgstr ""
+
+msgid "Station"
+msgstr ""
+
+msgid "System DA"
+msgstr ""
+
+msgid "Roman Savochenko"
+msgstr ""
+
+msgid "Provides data acquisition from Operation System. Supported OS Linux data sources: CPU, Memory, Sensors, Disk SMART, Disk Statistic, File System, Network, Power, UPS, Up Time etc."
+msgstr ""
+
+msgid "Auto create active data sources"
+msgstr ""
+
+msgid "Manual;Fast sources;Slow sources;All sources"
+msgstr ""
+
+msgid "Table of system parameters"
+msgstr ""
+
+msgid "Acquisition schedule"
+msgstr ""
+
+msgid "Priority of the acquisition task"
+msgstr ""
+
+msgid "In cycle call for slow sources"
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "System part"
+msgstr ""
+
+msgid "Additional parameters"
+msgstr ""
+
+msgid "Acquisition. "
+msgstr ""
+
+#, c-format
+msgid "Acquisition with the period %s. "
+msgstr ""
+
+#, c-format
+msgid "Next acquisition by the cron '%s'. "
+msgstr ""
+
+#, c-format
+msgid "Spent time %s[%s]. "
+msgstr ""
+
+msgid "2:Controller stopped"
+msgstr ""
+
+msgid "1:Parameter disabled"
+msgstr ""
+
+#, c-format
+msgid "Error writing value to attribute '%s': %s"
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "File System"
+msgstr ""
+
+msgid "Disk Statistic"
+msgstr ""
+
+msgid "HDD temperature"
+msgstr ""
+
+msgid "HD temperature"
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Power"
+msgstr ""
+
+msgid "Process"
+msgstr ""
+
+msgid "Qt sensor"
+msgstr ""
+
+msgid "Disk SMART"
+msgstr ""
+
+msgid "Up Time"
+msgstr ""

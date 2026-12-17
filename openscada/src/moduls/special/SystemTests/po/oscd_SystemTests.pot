@@ -1,0 +1,657 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2022-01-09 14:52+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "OpenSCADA and its modules' tests"
+msgstr ""
+
+msgid "Roman Savochenko"
+msgstr ""
+
+msgid "Provides the group of tests to OpenSCADA and its modules."
+msgstr ""
+
+#, c-format
+msgid ""
+"======================= Module <%s:%s> options =======================\n"
+"---- Parameters of the module section '%s' of the configuration file ----\n"
+"       *** Main options of all the tests ***\n"
+"  id                    test id;\n"
+"  on                    flag enabling test;\n"
+"  per                   period of repeating, seconds.\n"
+"       *** Test options ***\n"
+msgstr ""
+
+#, c-format
+msgid "%s{%d \"%s\", text \"%s\", childs - %d."
+msgstr ""
+
+#, c-format
+msgid "        Attr \"%s\" = \"%s\"."
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "Tests"
+msgstr ""
+
+msgid "Number"
+msgstr ""
+
+#, c-format
+msgid "All: %d; Accessed: %d"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Value archive"
+msgstr ""
+
+msgid "Period of the values, microseconds"
+msgstr ""
+
+msgid "Archiver"
+msgstr ""
+
+msgid ""
+"Test of location in the value archives.\n"
+"Contains 7(8) tests of the value archiver to verify the correct functioning of the sequential packing mechanism."
+msgstr ""
+
+msgid "Test: Start"
+msgstr ""
+
+msgid "Test1: Simple fill and check archive."
+msgstr ""
+
+msgid "Test1: Failed."
+msgstr ""
+
+msgid "Test1: Passed."
+msgstr ""
+
+msgid "Test2: Internal insert for double value (to down)."
+msgstr ""
+
+msgid "Test2: Failed."
+msgstr ""
+
+msgid "Test2: Passed."
+msgstr ""
+
+msgid "Test3: Internal insert for double value (to up)."
+msgstr ""
+
+msgid "Test3: Failed."
+msgstr ""
+
+msgid "Test3: Passed."
+msgstr ""
+
+msgid "Test4: Internal insert for double value (to down)."
+msgstr ""
+
+msgid "Test4: Failed."
+msgstr ""
+
+msgid "Test4: Passed."
+msgstr ""
+
+msgid "Test5: Internal insert for not double value."
+msgstr ""
+
+msgid "Test5: Failed."
+msgstr ""
+
+msgid "Test5: Passed."
+msgstr ""
+
+msgid "Test6: Internal insert for double value (to up)."
+msgstr ""
+
+msgid "Test6: Failed."
+msgstr ""
+
+msgid "Test6: Passed."
+msgstr ""
+
+msgid "Test7: Internal insert for a value instead double value."
+msgstr ""
+
+msgid "Test7: Failed"
+msgstr ""
+
+msgid "Test7: Passed."
+msgstr ""
+
+msgid "Test: Passed"
+msgstr ""
+
+msgid "Passed"
+msgstr ""
+
+#, c-format
+msgid "Test: Failed: %s"
+msgstr ""
+
+#, c-format
+msgid "Failed: %s"
+msgstr ""
+
+msgid "Base64 encoding"
+msgstr ""
+
+msgid "Mime Base64 algorithm encoding tests."
+msgstr ""
+
+msgid "Test1: Encoding."
+msgstr ""
+
+#, c-format
+msgid "Encoded text at length %d for time %f ms."
+msgstr ""
+
+#, c-format
+msgid "Encoded text: %s"
+msgstr ""
+
+msgid "Test2: Decoding."
+msgstr ""
+
+#, c-format
+msgid "Decoded text at length %d for time %f ms."
+msgstr ""
+
+msgid "Test2: Failed. Error decoding."
+msgstr ""
+
+msgid "DB type"
+msgstr ""
+
+msgid "DB address"
+msgstr ""
+
+msgid "DB table"
+msgstr ""
+
+msgid "Records number"
+msgstr ""
+
+msgid "DB test"
+msgstr ""
+
+msgid ""
+"Complete database test. Performs:\n"
+"  - create/open DB;\n"
+"  - create/open table;\n"
+"  - create multiple records for the determined structure;\n"
+"  - update multiple records;\n"
+"  - update multiple records by a request key;\n"
+"  - get and check values for multiple records;\n"
+"  - seek records;\n"
+"  - seek records in preload;\n"
+"  - modify a record and the table structure;\n"
+"  - remove multiple records;\n"
+"  - close/remove table;\n"
+"  - close/remove DB."
+msgstr ""
+
+#, c-format
+msgid "Open the DB '%s'."
+msgstr ""
+
+#, c-format
+msgid "Open the table '%s'."
+msgstr ""
+
+#, c-format
+msgid "Connect to the table '%s'."
+msgstr ""
+
+msgid "Create a DB configuration."
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Identifier"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Request's key"
+msgstr ""
+
+msgid "Request's value"
+msgstr ""
+
+msgid "Create records."
+msgstr ""
+
+#, c-format
+msgid "Created %d records for time %f sec."
+msgstr ""
+
+msgid "Update records."
+msgstr ""
+
+#, c-format
+msgid "Updated %d records for time %f sec."
+msgstr ""
+
+#, c-format
+msgid "Update records by a request key for %d records."
+msgstr ""
+
+#, c-format
+msgid "Updated %d records by a request key for time %f sec."
+msgstr ""
+
+msgid "Check records."
+msgstr ""
+
+#, c-format
+msgid "Record #155='%s'; Descr='%s'; Value=%f; Id=%d; Stat=%d."
+msgstr ""
+
+#, c-format
+msgid "Field <Sh> '%s' != '%s' error."
+msgstr ""
+
+#, c-format
+msgid "Field <descr> '%s' != '%s' error."
+msgstr ""
+
+#, c-format
+msgid "Field <id> %d != %d error."
+msgstr ""
+
+#, c-format
+msgid "Field <stat> %d != %d error."
+msgstr ""
+
+#, c-format
+msgid "Field <reqKey> '%s' != '%s' error."
+msgstr ""
+
+#, c-format
+msgid "Field <reqVal> '%s' != '%s' error."
+msgstr ""
+
+#, c-format
+msgid "Got %d records for time %f sec."
+msgstr ""
+
+msgid "Seek records."
+msgstr ""
+
+#, c-format
+msgid "Sought %d records for time %f sec."
+msgstr ""
+
+msgid "Seek records in preload."
+msgstr ""
+
+#, c-format
+msgid "Sought %d records in preload for time %f sec."
+msgstr ""
+
+msgid "Change DB structure."
+msgstr ""
+
+msgid "DB fix test"
+msgstr ""
+
+#, c-format
+msgid "Record #2='%s'; Descr='%s'; Value=%f; Id=%d; Stat=%d."
+msgstr ""
+
+msgid "Error adding a column."
+msgstr ""
+
+msgid "OK adding a column."
+msgstr ""
+
+msgid "Error deleting a column."
+msgstr ""
+
+msgid "OK deleting a column."
+msgstr ""
+
+#, c-format
+msgid "Deleted %d records for time %f sec."
+msgstr ""
+
+#, c-format
+msgid "Close and delete the table '%s'."
+msgstr ""
+
+#, c-format
+msgid "Close and delete the DB '%s'."
+msgstr ""
+
+msgid "Template of the messages category"
+msgstr ""
+
+msgid "Messages depth, seconds"
+msgstr ""
+
+msgid "Messages"
+msgstr ""
+
+msgid "Test the archive of messages. Periodically reads new messages from the archive for the specified archiver."
+msgstr ""
+
+#, c-format
+msgid "%d new messages present."
+msgstr ""
+
+msgid "Address of the DAQ parameter"
+msgstr ""
+
+msgid "Parameter"
+msgstr ""
+
+msgid "Test of the DAQ parameters. Reads the attributes and configuration fields of the parameter."
+msgstr ""
+
+#, c-format
+msgid "Value attributes: %d"
+msgstr ""
+
+#, c-format
+msgid "%s(SELECT): %s"
+msgstr ""
+
+#, c-format
+msgid "%s(STRING): %s"
+msgstr ""
+
+#, c-format
+msgid "%s(INTEGER): %d"
+msgstr ""
+
+#, c-format
+msgid "%s(REAL): %f"
+msgstr ""
+
+#, c-format
+msgid "%s(BOOLEAN): %d"
+msgstr ""
+
+#, c-format
+msgid "Configuration fields: %d"
+msgstr ""
+
+msgid "Path to the module"
+msgstr ""
+
+msgid "Mode (1-attach;-1-detach;0-change)"
+msgstr ""
+
+msgid "Complete attach (when start)"
+msgstr ""
+
+msgid "Attaching SO"
+msgstr ""
+
+msgid "Test the module to attach/detach."
+msgstr ""
+
+msgid "Path to the language element"
+msgstr ""
+
+msgid "Control language of the program"
+msgstr ""
+
+#, c-format
+msgid ""
+"Test of the control language of the program.\n"
+"Performs query of language elements through a complete path.\n"
+"The full path to the language element looks like </Archive/%2fbd%2fm_per>.\n"
+"The complete path consists of two nested paths.\n"
+"The first </Archive/> is the path to the node of the control tree.\n"
+"The second </bd/m_per> is the path to the specific node element."
+msgstr ""
+
+#, c-format
+msgid "SysContr test for the path '%s'."
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Transport module"
+msgstr ""
+
+msgid "Text of the request"
+msgstr ""
+
+msgid "Transport"
+msgstr ""
+
+msgid ""
+"Test of the output and/or input transports.\n"
+"Performs testing of the original transport sending a request to the specified input transport."
+msgstr ""
+
+#, c-format
+msgid "%s: Put '%s'. Get: '%s'. Time = %g ms."
+msgstr ""
+
+#, c-format
+msgid "Passed. Time = %g ms."
+msgstr ""
+
+msgid "Value buffer"
+msgstr ""
+
+msgid ""
+"Tests of the value buffer.\n"
+"Contains 13 tests of all aspects of the value buffer (the subsystem \"Archives-History\")."
+msgstr ""
+
+#, c-format
+msgid "Test%d"
+msgstr ""
+
+#, c-format
+msgid "%s: Create buffer: Data = string, Size = 10, Period = 1s, HardGrid = yes, HighRes = no."
+msgstr ""
+
+#, c-format
+msgid "%s: Passed."
+msgstr ""
+
+msgid "Error creating a buffer."
+msgstr ""
+
+#, c-format
+msgid "%s: Change the buffer mode."
+msgstr ""
+
+msgid "OK disabling the hard grid."
+msgstr ""
+
+msgid "Fail disabling the hard grid."
+msgstr ""
+
+msgid "OK setting the high resolution time."
+msgstr ""
+
+msgid "Fail setting the high resolution time."
+msgstr ""
+
+msgid "OK changing the buffer size."
+msgstr ""
+
+msgid "Fail changing the buffer size."
+msgstr ""
+
+msgid "OK changing the period."
+msgstr ""
+
+msgid "Fail changing the period."
+msgstr ""
+
+#, c-format
+msgid "%s: Destroy buffer."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the hard time grid string buffer."
+msgstr ""
+
+msgid "Error the buffer begin or/and end at filling a half buffer."
+msgstr ""
+
+msgid "Error writing to half of the value buffer."
+msgstr ""
+
+msgid "OK writing a half buffer."
+msgstr ""
+
+msgid "Error the buffer begin and/or end when filling in a circle."
+msgstr ""
+
+msgid "Error writing the value buffer in a circle."
+msgstr ""
+
+msgid "OK writing the value buffer in a circle."
+msgstr ""
+
+msgid "Error updating the buffer end."
+msgstr ""
+
+msgid "OK updating the buffer end."
+msgstr ""
+
+#, c-format
+msgid "Wrote 1000 values for time %f ms."
+msgstr ""
+
+#, c-format
+msgid "Read 1000 values for time %f ms."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the hard time grid integer buffer."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the soft time grid string buffer (high time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the soft time grid integer buffer (high time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the soft time grid string buffer (low time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the soft time grid integer buffer (low time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the free time string buffer (high time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the free time integer buffer (high time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the free time string buffer (low time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Fill and check the free time integer buffer (low time)."
+msgstr ""
+
+#, c-format
+msgid "%s: Failed: %s"
+msgstr ""
+
+#, c-format
+msgid "Failed: %s: %s"
+msgstr ""
+
+msgid "Path to the parameter attribute"
+msgstr ""
+
+msgid "Depth of getting of archive values, seconds"
+msgstr ""
+
+msgid "Period of getting of archive values, microseconds"
+msgstr ""
+
+msgid "Parameter attribute"
+msgstr ""
+
+msgid ""
+"Test for values of the parameter attribute.\n"
+"Performs the periodic acquisition of the last value of the specified attribute, as well as the archive questioning to the required depth."
+msgstr ""
+
+#, c-format
+msgid "Value of: %s."
+msgstr ""
+
+#, c-format
+msgid "Last value = %s"
+msgstr ""
+
+#, c-format
+msgid "Value %d = %s."
+msgstr ""
+
+msgid "XML file"
+msgstr ""
+
+msgid "XML parsing"
+msgstr ""
+
+msgid "Test for XML file parsing. Disassembles and displays the structure of the specified file."
+msgstr ""
+
+#, c-format
+msgid "Error opening the file '%s'."
+msgstr ""
+
+#, c-format
+msgid "Error reading the file '%s': %s."
+msgstr ""
+
+#, c-format
+msgid "Read the file '%s' only %d from %d."
+msgstr ""
+
+#, c-format
+msgid "Test: Passed: %f ms."
+msgstr ""

@@ -1,0 +1,88 @@
+<?xml version='1.0' ?>
+<!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+  <meta http-equiv='Content-Type' content='text/html; charset=##CHARSET##'/>
+  <meta http-equiv='Cache-Control' content='no-store, no-cache, must-revalidate'/>
+  <meta http-equiv='Cache-Control' content='post-check=0, pre-check=0'/>
+  <link rel='shortcut icon' href='/WebVision/ico' type='image' />
+  <title>##TITLE##</title>
+  <style type='text/css'>
+    hr { width: 95%; }
+    body { background-color: #B0B0B0; margin: 0px; }
+    button { width: inherit; height: inherit; border: 2px outset #a9a9a9; overflow: hidden; background-size: contain; background-repeat: repeat-x; background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAADNCAYAAAB5PxpGAAAABmJLR0QA/wAHAAeoDP/VAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5AcaDhoOkY5iCQAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAD4SURBVDjLfU9JbsMwECMpWzFQoB8okI/1/7cAueTS2g57kLU5Si+D4TIUhev161tAsADUgR7moQEHWSA7LvQWjs74r1qFPnmDxbOvWtau/QorvvgOle/+GwvHdBGzOZbb9r8tx+V0S4uE9VMeT8JHk5I5wWKgJSkLovUIxRfkNBKcaHHKUHPIQgy1GsRLB29lG45b2X53vqhb4badwh0QnncKNvUJQH6aaSSfwTT8cM2j7ASppWwAkAQf8NhsUwuAAxYVvRkxW+bEmbKbCzShqVrhkrkRZrTJtR9ArX1nDHxYK3R7e3DTINkU9nNUX9wjddzljbmx/AFQE5pQd6GDFgAAAABJRU5ErkJggg==); }
+    button.pressed { border: 2px inset #a9a9a9; overflow: hidden; background-size: contain; background-repeat: repeat-x; background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAADNCAYAAAB5PxpGAAAABmJLR0QA/wAHAAeoDP/VAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5AcaDh8hRyirFQAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAEESURBVDjLfVNJTsRAELPdSSYSiA/wG57D20eayxyAJGMOvYceLqXyUu7qQ+H98+NVmGQBgHAFUvdzMHW17IXbDwo3QHjcKNjUGwD5YcYSfQZj8d01j7IjpNbSAUAUnGDqbFMrgASLit6MJVvmyJmymwk0oXG1wkVzI8xok+t+ALX1O2Pgw1ah29nETYNkUzjOUf3iHqnjXZ6YW8sWvmYBwQJQC3qYiwYcZIHsuNBbOBrjv2oV+uQdFs++atm67TdYyx9fUvnsv0vhGCeWbF7KbPvfluN6mqVFwvouj0fhpUnJnGAx0JLyNVK07qH4ghxLhBMtltPVHLKwBDdXy0sHr91N/wK6VJ1xDjfr6QAAAABJRU5ErkJggg==); }
+    h1.head { text-align: center; color: #ffff00; }
+    h2.title { text-align: center; font-style: italic; margin: 0px; padding: 0px; border-width: 0; }
+    table.work { background-color: #9999ff; border: 3px ridge #a9a9a9; padding: 2px; }
+    table.work td { background-color: #cccccc; text-align: left; }
+    table.work td.content { padding: 5px; padding-bottom: 20px; }
+    /*table.work td.content td { text-align: center; }*/
+    table.work td.content img { vertical-align: middle; padding-right: 5px; }
+    table.work ul { margin: 0px; padding: 0px; padding-left: 20px; }
+    .vertalign { display: table-cell; text-align: center; vertical-align: middle; }
+    .vertalign * { vertical-align: middle; }
+    table.prot { border: 1px solid black; border-collapse: collapse; empty-cells: show; }
+    table.prot th { border: 1px solid black; background-color: #E6E6E6; text-align: center; white-space: nowrap; }
+    table.prot td { border: 1px solid black; white-space: nowrap; }
+    table.prot td.hd { background-color: #E6E6E6; font-weight: bold; text-align: center; }
+    #gen-pnl-dlg { position: absolute; font-size: 12px; z-index: 9999; background-color: #8FA9FF; border: 1px solid darkblue; box-shadow: 10px 10px 5px rgba(68,68,68,0.6); }
+    #gen-pnl-dlg tr.hd { font-size: 12pt; cursor: move; background: linear-gradient(#8FA9FF, #6F89DF, #8FA9FF); }
+    #gen-pnl-status { position: absolute; left: 0px; overflow: hidden; border-top: 1px solid darkblue; }
+    #gen-pnl-status table { border-spacing: 0px; }
+    #gen-pnl-status td { padding-left: 5px; padding-right: 5px; text-align: left; }
+    #st_user, #st_style, #st_alarm, #st_export, #st_man, #st_userFlds { border-left: 1px solid black; white-space: nowrap; line-height: 1.0; }
+    #st_alarm *, #st_export * { margin-left: 2px; }
+    #st_userFlds * { margin-left: 1px; margin-right: 1px; cursor: pointer; }
+    #st_userFlds span { padding: 2px; line-height: 1.0; }
+    #st_style select { width: auto; padding: 0; border: 1px solid gray; }
+    #popupmenu { position: absolute; border: 1px solid gray; width: 150px; height: 150px; overflow: auto; z-index: 1000; background-color: #E6E6E6; }
+    #popupmenu select { border: 0; background-color: #E6E6E6; padding: 1px; width: auto; overflow-y: hidden; overflow-x: hidden; }
+    #combomenu { position: absolute; visibility: visible; border: 0; }
+    #combomenu select { border-width: 2px; padding: 1px; }
+    #clndrdlg { position: absolute; visibility: visible; background-color: white; border: 1px solid gray; padding: 1px; height: auto; width: auto; text-align: center; }
+    #clndrdlg input, select { width: 33%; font: inherit; }
+    #clndrdlg table { width: 100%; }
+    #clndrdlg table td.active { cursor: pointer; }
+    #clndrdlg table .end { color: red; }
+    #clndrdlg table td.sel { font-weight: bold; }
+    #menuwin { position: absolute; visibility: visible; border: 0; background-color: white; border: 1px solid gray; padding: 1px; height: auto; width: auto; }
+    input[type="checkbox"] { margin: 0 4px 0 0; float: left; }
+    div.FormEl { position: absolute; }
+    .FormEl input.LineEd { position: absolute; left: 0px; }
+    .FormEl textarea { resize: none; }
+    .FormEl img.ok { visibility: hidden; position: absolute; cursor: pointer; }
+    .FormEl .cntr { position: absolute; width: 16px; cursor: pointer; }
+    .FormEl select { position: absolute; left: 0px; border: 1px solid gray; padding: 0; line-height: 1; }
+    .FormEl > input[type=checkbox] + span { display: table-cell; white-space: pre-line; word-break: break-word; height: inherit; }
+    .FormEl input[type=range], .FormEl input[type=file] { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: auto; }
+    .FormEl input[type=range][orient=vertical] { writing-mode: bt-lr; -webkit-appearance: slider-vertical; }
+    img.inactive { filter: grayscale(100%) opacity(30%); }
+    div.FormEl.Table, div.FormEl.ItemsTree { overflow: auto; text-align: left; border: 1px solid gray; background-color: white; }
+    div.FormEl.Table table { border-collapse: collapse; }
+    div.FormEl.Table table th { text-align: center; background-color: #e6e6e6; border: 1px solid black; white-space: pre-line; }
+    div.FormEl.Table table td { border: 1px solid black; white-space: pre-wrap; vertical-align: middle; overflow: hidden; }
+    div.FormEl.Table table td * { vertical-align: middle; }
+    div.FormEl.Table table td input, div.FormEl.Table table td textarea { font: inherit; width: 100%; box-sizing: border-box; resize: none; }
+    div.FormEl.Table.active th, div.FormEl.Table.active td { cursor: pointer; }
+    /*div.FormEl.Table table td img { float: left; margin-right: 3px; }*/
+    div.ItemsTree ul { list-style-image: none; list-style-position: outside; list-style-type: none; background-repeat: repeat-y; background-attachment: scroll; background-position: left top; margin: 0; white-space: nowrap; }
+    div.ItemsTree > ul { padding: 0; }
+    div.ItemsTree > ul ul { padding: 0 0 0 17px; }
+    div.ItemsTree img { vertical-align: middle; }
+    div.ItemsTree span { line-height: 1; }
+    div.ItemsTree li.selectable { font-style: normal; }
+    div.ItemsTree li.select { background-color: #BDEBED; }
+    div.ItemsTree.active li.expandable img, div.ItemsTree.active li.selectable span { cursor: pointer; }
+    /*div.ItemsTree li.select span { cursor: pointer; }*/
+    div.Media { position: absolute; border-style: solid; overflow: hidden; }
+    div.Media img { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: auto; }
+    div.AlarmMess { position: absolute; background-color: rgba(68,68,68,0.6); left: 0px; top: 0px; width: 100%; height: 100%; z-index: 9999; }
+    div.AlarmMess div { position: relative; background-color: #B0B0B0; border: 1px solid black; border-radius: 10px; color: red; box-shadow: 10px 10px 5px rgba(68,68,68,0.6); }
+##CUST_CSS##
+  </style>
+</head>
+<body>
+<script src='/WebVision/script.js' type='text/javascript'></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2018-08-25 11:00+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "DB DBF"
+msgstr ""
+
+msgid "Roman Savochenko"
+msgstr ""
+
+msgid "DB module. Provides support of the DBF files version 3.0."
+msgstr ""
+
+msgid "Error deleting DB."
+msgstr ""
+
+#, c-format
+msgid "Error creating the DB directory '%s'."
+msgstr ""
+
+msgid "Error restoring previous directory as the current."
+msgstr ""
+
+#, c-format
+msgid "Error opening the table '%s': the DB is disabled."
+msgstr ""
+
+msgid "Error opening the table."
+msgstr ""
+
+msgid ""
+"For DBF, a DB address is the directory which contains files of the tables (*.dbf).\n"
+"For example: /opt/dbf."
+msgstr ""
+
+msgid "Error the cell."
+msgstr ""
+
+msgid "The field is not present."
+msgstr ""
+
+#, c-format
+msgid "Access to the file '%s' is read only."
+msgstr ""
+
+msgid "Error the column."
+msgstr ""
+
+msgid "Error deleting the field."
+msgstr ""
+
+msgid "Error the field."
+msgstr ""
+
+#, c-format
+msgid "The key column '%s' is not present."
+msgstr ""

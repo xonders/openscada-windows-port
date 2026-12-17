@@ -1,0 +1,185 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2024-10-10 08:52+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "User WWW-page"
+msgstr ""
+
+msgid "Roman Savochenko"
+msgstr ""
+
+msgid "Provides for creating your own web-pages on internal OpenSCADA language."
+msgstr ""
+
+msgid "Identifier"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "To enable"
+msgstr ""
+
+msgid "Procedure"
+msgstr ""
+
+msgid "Date of modification"
+msgstr ""
+
+msgid "User page ID"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Error searching and creating a new user page."
+msgstr ""
+
+#, c-format
+msgid "Error starting the WWW-page '%s'."
+msgstr ""
+
+msgid "Present WWW-pages of the users."
+msgstr ""
+
+msgid "Page is not present"
+msgstr ""
+
+#, c-format
+msgid "Error the page '%s': %s"
+msgstr ""
+
+msgid "User WWW-pages"
+msgstr ""
+
+msgid "Default WWW-page"
+msgstr ""
+
+msgid "WWW-pages"
+msgstr ""
+
+msgid "<Show of index of the pages>"
+msgstr ""
+
+#, c-format
+msgid ""
+"The template '%s' does not have one or more required attribute in the needed type: rez=%d, HTTPreq=%d, url=%d, HTTPvars=%d.\n"
+"See to the documentation and append their!"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "HTTP request"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "WWW-page"
+msgstr ""
+
+msgid "Sender"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "HTTP variables"
+msgstr ""
+
+msgid "URL's parameters"
+msgstr ""
+
+msgid "Content items"
+msgstr ""
+
+msgid "This object"
+msgstr ""
+
+msgid "Protocol's object"
+msgstr ""
+
+msgid "Transport's object"
+msgstr ""
+
+msgid "Scheduling the next service call"
+msgstr ""
+
+msgid "Disabled. "
+msgstr ""
+
+msgid "Enabled. "
+msgstr ""
+
+#, c-format
+msgid "Requests %.4g."
+msgstr ""
+
+msgid "User WWW-page: "
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "Storage"
+msgstr ""
+
+#, c-format
+msgid "Remove from '%s'"
+msgstr ""
+
+msgid "Configuration"
+msgstr ""
+
+msgid "Procedure language or DAQ-template"
+msgstr ""
+
+msgid "IO"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Real;Integer;Boolean;String;Object"
+msgstr ""
+
+msgid ""
+"Next attributes are defined to process the requests:\n"
+"   'rez' - processing result (by default - 200 OK);\n"
+"   'HTTPreq' - HTTP-request method (GET,POST);\n"
+"   'url' - requested URI;\n"
+"   'page' - Get/Post page's content;\n"
+"   'sender' - request sender;\n"
+"   'user' - authenticated user;\n"
+"   'HTTPvars' - HTTP variables in Object;\n"
+"   'URLprms' - URL's parameters in Object;\n"
+"   'cnts' - content items for POST in Array<XMLNodeObj>;\n"
+"   'this' - pointer to object of this page;\n"
+"   'prt' - pointer to object of the input part of the HTTP protocol;\n"
+"   'schedCall' - scheduling the next service call in the Integer type for seconds."
+msgstr ""
