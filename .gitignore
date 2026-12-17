@@ -6,6 +6,7 @@
 /dist-win32/
 
 # Generated configure/build files if accidentally created in-tree
+openscada/compile
 openscada/src/config.h
 openscada/src/stamp-h1
 openscada/config.log

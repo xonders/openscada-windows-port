@@ -36,3 +36,26 @@ From the **MSYS2 UCRT64** shell:
 ```bash
 ./win32/build.sh
 ```
+
+## Packaging a Standalone Portable Bundle
+From the **MSYS2 UCRT64** shell (after `build.sh`):
+```bash
+./win32/package.sh
+```
+This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~80 MB) containing:
+- `openscada.exe`, `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
+- `modules/` (`ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
+- Qt5 runtime DLLs, platform/style/imageformats/printsupport plugins, `qt.conf`
+- `oscada.xml` (copied from `win32/oscada_client.xml`), `icons/`, `locale/`
+- `openscada.bat` and `openscada_debug.bat`
+
+The folder can be copied to any 64-bit Windows machine without installing MSYS2 or Qt.
+
+## Running & Connecting to Remote OpenSCADA Stations
+1. Launch `openscada.exe` (or `openscada.bat`; use `openscada_debug.bat` for verbose console logs).
+2. In **QTStarter**, open **QTCfg** or **Vision**:
+   - **Add a remote station in GUI:** open **QTCfg** -> **Transports** -> **External hosts** -> add host (`Transport = Sockets`, `Address = TCP:<ip>:10005`, remote user/password) and click **Save** (saved directly into `oscada.xml`).
+   - **Or edit `oscada.xml` directly:** uncomment and edit the `<fld .../>` entry inside `<node id="sub_Transport"><tbl id="ExtTansp">`.
+3. Open **Vision** — by default on Windows (`VCAstation = *`), it prompts to select a remote VCA station and user without requiring a local `VCAEngine`.
+4. To auto-launch `QTCfg` or `Vision` immediately on startup, set `<prm id="StartMod">QTCfg</prm>` (or `Vision`) in `oscada.xml`.
+5. UI language follows the Windows user locale automatically (UTF-8); uncomment `<prm id="Lang">uk_UA.UTF-8</prm>` or `en_US.UTF-8` in `oscada.xml` to override.

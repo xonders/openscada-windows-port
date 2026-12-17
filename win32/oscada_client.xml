@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<OpenSCADA>
+    <!--
+    Minimal Windows remote Qt client configuration for OpenSCADA (Stage 1).
+    Modules: Transport.Sockets (builtin), Protocol.SelfSystem (builtin),
+             UI.QTStarter, UI.QTCfg, UI.Vision.
+    Storage: XML configuration file (<cfg>), no SQL database required.
+    -->
+    <station id="WinClient">
+	<prm id="StName">OpenSCADA Windows Client</prm>
+	<prm id="WorkDB">&lt;cfg&gt;</prm>
+	<!-- LogTarget: 2 = stdout, 8 = memory archive buffer (10 = stdout + buffer) -->
+	<prm id="LogTarget">10</prm>
+	<!-- Default MessLev is 2 (Notice). Uncomment to override CLI --messLev: -->
+	<!-- <prm id="MessLev">2</prm> -->
+	<!-- Uncomment to force UI language (otherwise follows Windows user locale): -->
+	<!-- <prm id="Lang">uk_UA.UTF-8</prm> -->
+	<!-- <prm id="Lang">en_US.UTF-8</prm> -->
+	<prm id="SaveAtExit">0</prm>
+	<prm id="SavePeriod">0</prm>
+
+	<node id="sub_Security">
+	    <!-- Builtin default users are created automatically:
+	         root (password: openscada) and user (password: user). -->
+	</node>
+
+	<node id="sub_ModSched">
+	    <prm id="ModAllow">*</prm>
+	    <prm id="ModDeny"></prm>
+	    <prm id="ChkPer">0</prm>
+	</node>
+
+	<node id="sub_Transport">
+	    <!-- Remote OpenSCADA stations for QTCfg and Vision.
+	         You can add/edit stations here OR via QTCfg -> Transports -> External hosts
+	         and click Save (writes back to this oscada.xml). -->
+	    <tbl id="ExtTansp">
+		<!-- Example remote station:
+		<fld OP_USER="root" ID="RemoteSt" NAME="Remote OpenSCADA Station"
+		     TRANSP="Sockets" ADDR="TCP:192.168.1.10:10005"
+		     USER="root" PASS="openscada" UpRiseLev="0" />
+		-->
+	    </tbl>
+	</node>
+
+	<node id="sub_UI">
+	    <node id="mod_QTStarter">
+		<!-- Leave StartMod empty to show the QTStarter menu (QTCfg + Vision),
+		     or set "QTCfg", "Vision", or "QTCfg;Vision" to auto-open on startup. -->
+		<prm id="StartMod"></prm>
+		<prm id="CloseToTray">0</prm>
+		<prm id="Style"></prm>
+		<prm id="Font"></prm>
+		<prm id="Palette"></prm>
+		<prm id="StyleSheets"></prm>
+	    </node>
+	    <node id="mod_QTCfg">
+		<prm id="StartUser">root</prm>
+	    </node>
+	    <node id="mod_Vision">
+		<prm id="StartUser">root</prm>
+		<!-- "*" prompts to select a remote VCA station (no local VCAEngine needed) -->
+		<prm id="VCAstation">*</prm>
+	    </node>
+	</node>
+    </station>
+</OpenSCADA>
