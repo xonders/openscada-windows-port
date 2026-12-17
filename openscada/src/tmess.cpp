@@ -54,7 +54,11 @@ extern int _nl_msg_cat_cntr;	//Detection counter of an environment of language c
 #endif
 
 #define DEF_MessLev	Info
-#define DEF_LogTarget	DIR_STDOUT|DIR_ARCHIVE
+#ifdef _WIN32
+# define DEF_LogTarget	DIR_ARCHIVE
+#else
+# define DEF_LogTarget	DIR_STDOUT|DIR_ARCHIVE
+#endif
 #define DEF_TranslDyn	false
 #define DEF_TranslEnMan	false
 #define DEF_IOCharSet	"UTF-8"

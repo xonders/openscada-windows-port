@@ -130,7 +130,11 @@ string TUIS::docGet( const string &iinm, string *tp, unsigned opt )
 	else if(opt&GetContent) {
 	    char buf[prmStrBuf_SZ];
 	    for(int len = 0; (len=read(hd,buf,sizeof(buf))) > 0; ) rez.append(buf,len);
+#ifdef _WIN32
+	} else rez = "start \"\" \""+pathi+"/"+transl[iTr]+"/"+nm+"."+types[iT]+"\"";
+#else
 	} else rez = "xdg-open "+pathi+"/"+transl[iTr]+"/"+nm+"."+types[iT]+" &";
+#endif
 	if(close(hd) != 0)
 	    mess_warning("TUIS", _("Closing the file %d error '%s (%d)'!"), hd, strerror(errno), errno);
     }
@@ -144,7 +148,11 @@ string TUIS::docGet( const string &iinm, string *tp, unsigned opt )
 
 		if(opt&GetPathURL) rez = string("http://") + docHost + "/" + tArr->arGet(1).getS() + "/doc/en/" + nm + ".html";
 		else if(opt&GetContent) ;//rez = req.text();
+#ifdef _WIN32
+		else rez = string("start \"\" \"http://") + docHost + "/" + tArr->arGet(1).getS() + "/doc/en/" + nm + ".html\"";
+#else
 		else rez = string("xdg-open ") + "http://" + docHost + "/" + tArr->arGet(1).getS() + "/doc/en/" + nm + ".html &";
+#endif
 	    }
 	    delete tArr;
 	}
@@ -156,7 +164,11 @@ string TUIS::docGet( const string &iinm, string *tp, unsigned opt )
 
 	if(opt&GetPathURL) rez = string("http://") + docHost + "/" + nm;
 	else if(opt&GetContent) ;//rez = req.text();
+#ifdef _WIN32
+	else rez = string("start \"\" \"http://") + docHost + "/" + nm + "\"";
+#else
 	else rez = string("xdg-open ") + "http://" + docHost + "/" + nm + " &";
+#endif
     }
 
     return rez;

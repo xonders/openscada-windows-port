@@ -244,6 +244,20 @@ int oscd_win32_ncpu( void )
     return (si.dwNumberOfProcessors > 0) ? (int)si.dwNumberOfProcessors : 1;
 }
 
+unsigned long long oscd_win32_get_affinity( void )
+{
+    DWORD_PTR procMask = 0, sysMask = 0;
+    if(GetProcessAffinityMask(GetCurrentProcess(), &procMask, &sysMask))
+	return (unsigned long long)procMask;
+    return 0;
+}
+
+int oscd_win32_set_affinity( unsigned long long mask )
+{
+    if(!mask) return -1;
+    return SetProcessAffinityMask(GetCurrentProcess(), (DWORD_PTR)mask) ? 0 : -1;
+}
+
 unsigned long oscd_win32_gettid( void )
 {
     return (unsigned long)GetCurrentThreadId();
@@ -373,6 +387,28 @@ const char *oscd_win32_ico_dir( const char *fallback )
 	}
     }
     return s_icoDir;
+}
+
+const char *oscd_win32_doc_dir( const char *fallback )
+{
+    static char s_docDir[MAX_PATH * 4] = {0};
+    if(!s_docDir[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	char cand[MAX_PATH * 4];
+	snprintf(cand, sizeof(cand), "%s/docs", exeDir);
+	if(oscd_win32_path_exists(cand, true)) {
+	    snprintf(s_docDir, sizeof(s_docDir), "docs;%s", cand);
+	} else {
+	    snprintf(cand, sizeof(cand), "%s/../share/openscada/docs", exeDir);
+	    if(oscd_win32_path_exists(cand, true))
+		snprintf(s_docDir, sizeof(s_docDir), "docs;%s", cand);
+	    else if(exeDir && exeDir[0])
+		snprintf(s_docDir, sizeof(s_docDir), "docs;%s/docs", exeDir);
+	    else
+		strncpy(s_docDir, fallback ? fallback : "docs", sizeof(s_docDir) - 1);
+	}
+    }
+    return s_docDir;
 }
 
 const char *oscd_win32_detect_lang( void )

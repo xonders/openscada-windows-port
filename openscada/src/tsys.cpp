@@ -57,12 +57,13 @@
 #ifdef _WIN32
 # define DEF_ConfFile	oscd_win32_conf_file(sysconfdir_full "/oscada.xml")
 # define DEF_IcoDir	oscd_win32_ico_dir("icons;" oscd_datadir_full "/icons")
+# define DEF_DocDir	oscd_win32_doc_dir("docs")
 #else
 # define DEF_ConfFile	sysconfdir_full "/oscada.xml"
 # define DEF_IcoDir	"icons;" oscd_datadir_full "/icons"
+# define DEF_DocDir	"docs;" oscd_datadir_full "/docs"
 #endif
 #define DEF_WorkDB	DB_CFG
-#define DEF_DocDir	"docs;" oscd_datadir_full "/docs"
 #define DEF_MainCPUs	""
 #define DEF_TaskInvPhs	10
 #define DEF_SaveAtExit	false
@@ -300,7 +301,12 @@ string TSYS::host( )
 string TSYS::workDir( )
 {
     char buf[prmStrBuf_SZ];
-    return getcwd(buf, sizeof(buf));
+    string rez = getcwd(buf, sizeof(buf)) ? buf : "";
+#ifdef _WIN32
+    for(size_t i = 0; i < rez.size(); ++i)
+	if(rez[i] == '\\') rez[i] = '/';
+#endif
+    return rez;
 }
 
 void TSYS::setWorkDir( const string &wdir, bool init )
@@ -1206,6 +1212,23 @@ void TSYS::setMainCPUs( const string &vl )
 	    mMainCPUs = prcVl;
 	}
 	pthread_setaffinity_np(mainPthr, sizeof(cpu_set_t), &cpuset);
+    }
+#elif defined(_WIN32)
+    if(nCPU() > 1) {
+	unsigned long long mask = 0;
+	int maxCpus = vmin(nCPU(), 64);
+	if(!vl.size()) {
+	    for(int iCPU = 0; iCPU < maxCpus; iCPU++) mask |= (1ULL << iCPU);
+	} else {
+	    string sval, prcVl;
+	    for(int off = 0; (sval=TSYS::strParse(vl,0,":",&off)).size(); ) {
+		int idx = s2i(sval);
+		if(idx >= 0 && idx < maxCpus) mask |= (1ULL << idx);
+		prcVl += (prcVl.size()?":":"") + i2s(idx);
+	    }
+	    mMainCPUs = prcVl;
+	}
+	if(mask) oscd_win32_set_affinity(mask);
     }
 #endif
 
@@ -3708,6 +3731,13 @@ void TSYS::cntrCmdProc( XMLNode *opt )
 	    vl += "(";
 	    for(int iCPU = 0; iCPU < nCPU(); iCPU++)
 		if(CPU_ISSET(iCPU,&cpuset)) vl += string(vl[vl.size()-1]=='('?"":":")+i2s(iCPU);
+	    vl += ")";
+#elif defined(_WIN32)
+	    unsigned long long mask = oscd_win32_get_affinity();
+	    int maxCpus = vmin(nCPU(), 64);
+	    vl += "(";
+	    for(int iCPU = 0; iCPU < maxCpus; iCPU++)
+		if(mask & (1ULL << iCPU)) vl += string(vl[vl.size()-1]=='('?"":":")+i2s(iCPU);
 	    vl += ")";
 #endif
 	    opt->setText(vl);

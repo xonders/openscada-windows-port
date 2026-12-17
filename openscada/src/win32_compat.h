@@ -113,6 +113,8 @@ int oscd_win32_unsetenv( const char *name );
 char *oscd_win32_strptime( const char *s, const char *format, struct tm *tm );
 
 int oscd_win32_ncpu( void );
+unsigned long long oscd_win32_get_affinity( void );
+int oscd_win32_set_affinity( unsigned long long mask );
 unsigned long oscd_win32_gettid( void );
 int oscd_win32_set_thread_priority( int prior );
 
@@ -125,6 +127,7 @@ const char *oscd_win32_locale_dir( const char *fallback );
 const char *oscd_win32_mod_dir( const char *fallback );
 const char *oscd_win32_conf_file( const char *fallback );
 const char *oscd_win32_ico_dir( const char *fallback );
+const char *oscd_win32_doc_dir( const char *fallback );
 const char *oscd_win32_detect_lang( void );
 
 // Lightweight Win32 Event wrapper (avoids pulling <windows.h> into public headers)
