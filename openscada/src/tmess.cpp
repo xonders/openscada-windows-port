@@ -19,7 +19,9 @@
  ***************************************************************************/
 
 #include <sys/types.h>
-#include <syslog.h>
+#ifndef _WIN32
+# include <syslog.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -47,7 +49,7 @@
 #include <libintl.h>
 #endif
 
-#if HAVE_LIBINTL_H
+#if HAVE_LIBINTL_H && !defined(_WIN32)
 extern int _nl_msg_cat_cntr;	//Detection counter of an environment of language changes of gettext
 #endif
 
@@ -66,7 +68,9 @@ TMess::TMess( ) : IOCharSet(DEF_IOCharSet), mMessLevel(DEF_MessLev), mLogDir(DEF
     mConvCode(true), mIsUTF8(true), mTranslDyn(DEF_TranslDyn), mTranslDynPlan(false), mTranslEnMan(DEF_TranslEnMan), mTranslSet(false),
     mLangBase(dtRes), mLangCode(dtRes), mTranslLangs(dtRes), getMessRes(true)
 {
+#ifndef _WIN32
     openlog(PACKAGE, 0, LOG_USER);
+#endif
 
     //Cleaning the LC_ALL since it overides the proper LC_NUMERIC
     char *lc = getenv("LC_ALL");
@@ -95,7 +99,9 @@ TMess::TMess( ) : IOCharSet(DEF_IOCharSet), mMessLevel(DEF_MessLev), mLogDir(DEF
 
 TMess::~TMess( )
 {
+#ifndef _WIN32
     closelog();
+#endif
 }
 
 void TMess::setMessLevel( int level )
@@ -183,6 +189,7 @@ void TMess::putArg( const char *categ, int8_t level, const char *fmt, va_list ap
 	__android_log_vprint(level_sys, PACKAGE_NAME, sMess.c_str(), ap);
     }
 #else
+#ifndef _WIN32
     if(mLogDir&DIR_SYSLOG) {
 	switch(level_in) {
 	    case Debug:		level_sys = LOG_DEBUG;	break;
@@ -197,6 +204,7 @@ void TMess::putArg( const char *categ, int8_t level, const char *fmt, va_list ap
 	}
 	syslog(level_sys, "%s", sMess.c_str());
     }
+#endif
     if(mLogDir&(DIR_STDOUT|DIR_STDERR) && SYS->cmdOpt("consoleCharSet").size())
 	sMess = Mess->codeConvOut(SYS->cmdOpt("consoleCharSet"), sMess);
     if(mLogDir&DIR_STDOUT)	fprintf(stdout, "%s %s\n", atm2s(SYS->sysTm(),"%Y-%m-%dT%H:%M:%S").c_str(), sMess.c_str());
@@ -931,13 +939,17 @@ string TMess::I18N( const string &imess, const char *mLang, const char *d_name )
 	if(toLang.empty()) {
 	    setenv("LANGUAGE", "", 1);
 	    //setenv("LC_MESSAGES", "", 1);
+#ifndef _WIN32
 	    ++_nl_msg_cat_cntr;	//Make change known.
+#endif
 	    getMessLng = "";
 	}
 	else if(getMessLng != toLang) {
 	    setenv("LANGUAGE", toLang.c_str(), 1);
 	    //setenv("LC_MESSAGES", toLang.c_str(), 1);
+#ifndef _WIN32
 	    ++_nl_msg_cat_cntr;	//Make change known.
+#endif
 	    getMessLng = toLang;
 	}
 

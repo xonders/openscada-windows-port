@@ -18,13 +18,15 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <features.h>
-#include <byteswap.h>
-#include <sys/wait.h>
+#ifndef _WIN32
+# include <features.h>
+# include <byteswap.h>
+# include <sys/wait.h>
+# include <sys/utsname.h>
+# include <sys/resource.h>
+#endif
 #include <sys/stat.h>
 #include <sys/time.h>
-#include <sys/utsname.h>
-#include <sys/resource.h>
 #include <dirent.h>
 #include <errno.h>
 #include <string.h>
@@ -155,6 +157,11 @@ TSYS::TSYS( int argi, char ** argb, char **env ) : argc(argi), argv((const char 
     pthread_key_create(&sTaskKey, NULL);
 
     if(getenv("USER")) mUser = getenv("USER");
+#ifdef _WIN32
+    else if(getenv("USERNAME")) mUser = getenv("USERNAME");
+    oscd_win32_wsa_init();
+    mN_CPU = oscd_win32_ncpu();
+#endif
 
 #if !defined(__ANDROID__) && __GLIBC_PREREQ(2,4)
     //Multi CPU allow check
@@ -167,6 +174,13 @@ TSYS::TSYS( int argi, char ** argb, char **env ) : argc(argi), argv((const char 
 #endif
 
     //Set signal handlers
+#ifdef _WIN32
+    signal(SIGINT, sighandler);
+    signal(SIGTERM, sighandler);
+    signal(SIGFPE, sighandler);
+    signal(SIGSEGV, sighandler);
+    signal(SIGABRT, sighandler);
+#else
     struct sigaction sHdr;
     memset(&sHdr, 0, sizeof(sHdr));
     sHdr.sa_sigaction = sighandler;
@@ -180,6 +194,7 @@ TSYS::TSYS( int argi, char ** argb, char **env ) : argc(argi), argv((const char 
     sigaction(SIGSEGV, &sHdr, &sigActOrig);
     sigaction(SIGABRT, &sHdr, &sigActOrig);
     sigaction(SIGUSR1, &sHdr, &sigActOrig);
+#endif
 
     //Load commandline options
     string argCom, argVl;
@@ -230,6 +245,14 @@ TSYS::~TSYS( )
     pthread_key_delete(sTaskKey);
 
     //Signal handlers restore
+#ifdef _WIN32
+    signal(SIGINT, SIG_DFL);
+    signal(SIGTERM, SIG_DFL);
+    signal(SIGFPE, SIG_DFL);
+    signal(SIGSEGV, SIG_DFL);
+    signal(SIGABRT, SIG_DFL);
+    oscd_win32_wsa_cleanup();
+#else
     sigaction(SIGINT, &sigActOrig, NULL);
     sigaction(SIGTERM, &sigActOrig, NULL);
     //sigaction(SIGCHLD, &sigActOrig, NULL);
@@ -239,6 +262,7 @@ TSYS::~TSYS( )
     sigaction(SIGSEGV, &sigActOrig, NULL);
     sigaction(SIGABRT, &sigActOrig, NULL);
     sigaction(SIGUSR1, &sigActOrig, NULL);
+#endif
 
     //Common locks cleaning
     for(map<string, ResMtx*>::iterator iCL = mCommonLocks.begin(); iCL != mCommonLocks.end(); ++iCL)
@@ -1188,7 +1212,11 @@ void TSYS::setTaskInvPhs( int vl )
     modif();
 }
 
+#ifdef _WIN32
+void TSYS::sighandler( int signal )
+#else
 void TSYS::sighandler( int signal, siginfo_t *siginfo, void *context )
+#endif
 {
     switch(signal) {
 	case SIGINT:
@@ -1198,12 +1226,14 @@ void TSYS::sighandler( int signal, siginfo_t *siginfo, void *context )
 	    SYS->mess_sys(TMess::Warning, _("Termination signal is received. Stopping the program!"));
 	    SYS->mStopSignal = signal;
 	    break;
+#ifndef _WIN32
 	case SIGCHLD: {
 	    int status;
 	    pid_t pid = wait(&status);
 	    if(!WIFEXITED(status) && pid > 0) SYS->mess_sys(TMess::Info, _("Close the process %d of the child!"), pid);
 	    break;
 	}
+#endif
 	case SIGPIPE:
 	    //mess_sys(TMess::Warning, _("Broken PIPE signal!"));
 	    break;
@@ -1214,6 +1244,7 @@ void TSYS::sighandler( int signal, siginfo_t *siginfo, void *context )
 	case SIGFPE:
 	case SIGABRT:
 	case SIGSEGV:
+#ifndef _WIN32
 	    // Call the crash handler
 	    system((string("dPrj=") + oscd_datadir_full +
 		" dPrjUser=" + SYS->prjUserDir() +
@@ -1222,7 +1253,7 @@ void TSYS::sighandler( int signal, siginfo_t *siginfo, void *context )
 		" " bindir_full "/openscada-proj" +
 		" crash" +
 		" " + SYS->prjNm()).c_str());
-
+#endif
 	    exit(EXIT_FAILURE);
 	    break;
 	default:
@@ -2217,7 +2248,13 @@ string TSYS::prjUserDir( )
     string userDir = cmdOpt("projUserDir");
     if(userDir.empty() && !cmdOptPresent("projUserDir"))	userDir = "~/.openscada";
     size_t posHome = userDir.find("~/");
-    if(posHome != string::npos && getenv("HOME")) userDir.replace(posHome, 2, string(getenv("HOME"))+"/");
+    if(posHome != string::npos) {
+	const char *hEnv = getenv("HOME");
+#ifdef _WIN32
+	if(!hEnv) hEnv = getenv("USERPROFILE");
+#endif
+	if(hEnv) userDir.replace(posHome, 2, string(hEnv)+"/");
+    }
 
     return userDir;
 }
@@ -2350,6 +2387,11 @@ void TSYS::taskCreate( const string &path, int priority, void *(*start_routine)(
     htsk.taskArg = arg;
     htsk.flgs = 0;
     htsk.thr = 0;
+#ifdef _WIN32
+    htsk.endRun = false;
+    if(!htsk.wakeEvt) htsk.wakeEvt = oscd_win32_event_create();
+    else oscd_win32_event_reset(htsk.wakeEvt);
+#endif
     htsk.phase = s2i(TBDS::genPrmGet(SYS->nodePath()+"TaskPhase:"+path,i2s(mTasks.size()-1)));
     htsk.prior = priority%100;
     res.release();
@@ -2359,9 +2401,10 @@ void TSYS::taskCreate( const string &path, int priority, void *(*start_routine)(
 	pthr_attr = &locPAttr;
 	pthread_attr_init(pthr_attr);
     }
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !defined(_WIN32)
     pthread_attr_setinheritsched(pthr_attr, PTHREAD_EXPLICIT_SCHED);
 #endif
+#ifndef _WIN32
     struct sched_param prior;
     prior.sched_priority = 0;
 
@@ -2374,11 +2417,13 @@ void TSYS::taskCreate( const string &path, int priority, void *(*start_routine)(
     pthread_attr_setschedpolicy(pthr_attr, policy);
     prior.sched_priority = vmax(sched_get_priority_min(policy), vmin(sched_get_priority_max(policy),priority%100));
     pthread_attr_setschedparam(pthr_attr, &prior);
+#endif
 
     try {
 	pthread_attr_getdetachstate(pthr_attr, &detachStat);
 	if(detachStat == PTHREAD_CREATE_DETACHED) htsk.flgs |= STask::Detached;
 	int rez = pthread_create(&procPthr, pthr_attr, taskWrap, &htsk);
+#ifndef _WIN32
 	if(rez == EPERM) {
 	    mess_sys(TMess::Debug, _("There is no access to create a real-time task for '%s'. An ordinal task is created!"), path.c_str());
 	    policy = SCHED_OTHER;
@@ -2387,6 +2432,7 @@ void TSYS::taskCreate( const string &path, int priority, void *(*start_routine)(
 	    pthread_attr_setschedparam(pthr_attr, &prior);
 	    rez = pthread_create(&procPthr, pthr_attr, taskWrap, &htsk);
 	}
+#endif
 	if(!pAttr) pthread_attr_destroy(pthr_attr);
 
 	if(rez) throw err_sys(TError::Core_TaskCrt, _("Error %d creation a task."), rez);
@@ -2423,8 +2469,13 @@ void TSYS::taskDestroy( const string &path, bool *endrunCntr, int wtm, bool noSi
     bool first = true;
     res.request(true);
     while((it=mTasks.find(path)) != mTasks.end() && !(it->second.flgs&STask::FinishTask)) {
+#ifdef _WIN32
+	it->second.endRun = true;
+	if((first || !noSignal) && it->second.wakeEvt) oscd_win32_event_signal(it->second.wakeEvt);
+#else
 	if(first) pthread_kill(it->second.thr, SIGUSR1);	//User's termination signal, is checked by function taskEndRun()
 	if(!noSignal) pthread_kill(it->second.thr, SIGALRM);	//Sleep, select and other system calls termination
+#endif
 	if(cv) pthread_cond_signal(cv);
 	res.release();
 
@@ -2454,7 +2505,11 @@ void TSYS::taskSendSIGALRM( const string &path )
     ResAlloc res(taskRes, false);
     map<string,STask>::iterator it = mTasks.find(path);
     if(it != mTasks.end())
+#ifdef _WIN32
+	if(it->second.wakeEvt) oscd_win32_event_signal(it->second.wakeEvt);
+#else
 	pthread_kill(it->second.thr, SIGALRM);	//Sleep, select and other system calls termination
+#endif
 }
 
 double TSYS::taskUtilizTm( const string &path, bool max )
@@ -2477,8 +2532,13 @@ double TSYS::taskUtilizTm( const string &path, bool max )
 
 bool TSYS::taskEndRun( )
 {
+#ifdef _WIN32
+    STask *stsk = (STask*)pthread_getspecific(sTaskKey);
+    return stsk && stsk->endRun;
+#else
     sigset_t sigset;
     return sigpending(&sigset) == 0 && sigismember(&sigset,SIGUSR1);
+#endif
 }
 
 const TSYS::STask& TSYS::taskDescr( )
@@ -2521,20 +2581,28 @@ void *TSYS::taskWrap( void *stas )
 #endif
 
     //Final set for init finish indicate
-#ifdef HAVE_SYSCALL_H
+#ifdef _WIN32
+    tsk->tid = (pid_t)oscd_win32_gettid();
+    if(tsk->prior != 0 && oscd_win32_set_thread_priority(tsk->prior) != 0)
+	tsk->prior = 0;
+#else
+# ifdef HAVE_SYSCALL_H
     tsk->tid = syscall(SYS_gettid);
-#endif
+# endif
     // Set nice level without realtime if it no permitted
     if(!(tsk->policy == SCHED_FIFO || tsk->policy == SCHED_RR) && tsk->prior > 0 &&
 	    setpriority(PRIO_PROCESS,tsk->tid,-tsk->prior/5) != 0)
 	tsk->prior = 0;
+#endif
     tsk->thr = pthread_self();		//Task creation finish
 
     //Signal SIGUSR1 BLOCK for internal checking to endrun by taskEndRun()
+#ifndef _WIN32
     sigset_t mask;
     sigemptyset(&mask);
     sigaddset(&mask, SIGUSR1);
     pthread_sigmask(SIG_BLOCK, &mask, NULL);
+#endif
 
     //Call work task
     void *rez = NULL;
@@ -2714,7 +2782,22 @@ void TSYS::taskSleep( int64_t per, const string &icron, int64_t *lag )
 		pnt_tm = ((cur_tm-off)/per + 1)*per,
 		wake_tm = 0;
 	do {
-#if HAVE_DECL_CLOCK_NANOSLEEP
+#ifdef _WIN32
+	    if(stsk && stsk->endRun) return;
+	    int64_t now_tm = wake_tm ? (wake_tm + off) : cur_tm;
+	    int64_t rem_ns = (pnt_tm + off) - now_tm;
+	    if(rem_ns > 0) {
+		if(stsk && stsk->wakeEvt) {
+		    unsigned long wait_ms = (unsigned long)(rem_ns / 1000000ll);
+		    if(wait_ms == 0) wait_ms = 1;
+		    if(oscd_win32_event_wait(stsk->wakeEvt, wait_ms) > 0) return;
+		}
+		else {
+		    spTm.tv_sec = rem_ns/1000000000ll; spTm.tv_nsec = rem_ns%1000000000ll;
+		    if(nanosleep(&spTm,NULL)) return;
+		}
+	    }
+#elif HAVE_DECL_CLOCK_NANOSLEEP
 	    spTm.tv_sec = (pnt_tm+off)/1000000000ll; spTm.tv_nsec = (pnt_tm+off)%1000000000ll;
 	    if(clock_nanosleep(clkId,TIMER_ABSTIME,&spTm,NULL)) return;
 #else
@@ -2740,7 +2823,12 @@ void TSYS::taskSleep( int64_t per, const string &icron, int64_t *lag )
 	int64_t end_tm = curTime();
 	time_t cur_tm = end_tm/1000000,
 	       cron_tm = cron(icron, cur_tm);
+#ifdef _WIN32
+	while(time(NULL) < cron_tm && !(stsk && stsk->endRun) &&
+		((stsk && stsk->wakeEvt) ? (oscd_win32_event_wait(stsk->wakeEvt, 1000) == 0) : (sysSleep(1) == 0))) {
+#else
 	while(time(NULL) < cron_tm && sysSleep(1) == 0) {
+#endif
 	    time_t dt = time(NULL) - cur_tm;
 	    if(dt/60) {
 		dt = 60*(dt/60);
@@ -3306,6 +3394,22 @@ void TSYS::ctrListFS( XMLNode *nd, const string &fsBaseIn, const string &fileExt
     vector<string> its, fits;
     DIR *IdDir = opendir(fsBaseCor.c_str());
     if(IdDir != NULL) {
+#ifdef _WIN32
+	for(dirent *sDirRez = NULL; (sDirRez=readdir(IdDir)) != NULL; ) {
+	    if(strcmp(sDirRez->d_name,"..") == 0 || strcmp(sDirRez->d_name,".") == 0) continue;
+	    struct stat st;
+	    if(stat((fsBaseCor+"/"+sDirRez->d_name).c_str(), &st) != 0) continue;
+	    if(S_ISDIR(st.st_mode))
+		fits.push_back(sDirRez->d_name);
+	    else if(S_ISREG(st.st_mode) && fileExt.size()) {
+		tEl = sDirRez->d_name;
+		size_t extPos = tEl.rfind(".");
+		tEl = (extPos != string::npos) ? tEl.substr(extPos+1) : "";
+		if(fileExt == "*" || (tEl.size() && fileExt.find(tEl+";") != string::npos)) fits.push_back(sDirRez->d_name);
+	    }
+	}
+	closedir(IdDir);
+#else
 	dirent	*sDirRez = NULL,
 		*sDir = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
 	while(readdir_r(IdDir,sDir,&sDirRez) == 0 && sDirRez) {
@@ -3323,6 +3427,7 @@ void TSYS::ctrListFS( XMLNode *nd, const string &fsBaseIn, const string &fileExt
 	}
 	closedir(IdDir);
 	free(sDir);
+#endif
     }
     sort(its.begin(), its.end());
     for(unsigned iIt = 0; iIt < its.size(); iIt++)
@@ -3699,10 +3804,12 @@ void TSYS::cntrCmdProc( XMLNode *opt )
 		}
 		if(n_plc) {
 		    string plcVl = _("Standard");
+#ifndef _WIN32
 		    if(it->second.policy == SCHED_FIFO)		plcVl = _("RT FIFO");
 		    else if(it->second.policy == SCHED_RR)	plcVl = _("RT Round-robin");
 #if __GLIBC_PREREQ(2,4)
 		    else if(it->second.policy == SCHED_BATCH)	plcVl = _("Style \"batch\"");
+#endif
 #endif
 		    n_plc->childAdd("el")->setText(plcVl);
 		}

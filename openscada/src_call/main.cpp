@@ -19,9 +19,11 @@
  ***************************************************************************/
 
 #include <sys/stat.h>
-#include <sys/prctl.h>
+#ifndef _WIN32
+# include <sys/prctl.h>
+# include <sys/resource.h>
+#endif
 #include <sys/time.h>
-#include <sys/resource.h>
 #include <fcntl.h>
 
 #include "terror.h"
@@ -36,6 +38,7 @@ int main( int argc, char *argv[], char *envp[] )
     string argCom, argVl, pidFile;
 
     //Check for the daemon mode and switch to at first
+#ifndef _WIN32
     for(int argPos = 0; (argCom=TSYS::getCmdOpt_(argPos,&argVl,argc,argv)).size(); )
 	if(argCom == "demon" || argCom == "daemon") {
 	    if((pid=fork()) == -1) { printf("Error forking!\n"); return -1; }
@@ -56,6 +59,7 @@ int main( int argc, char *argv[], char *envp[] )
 	    }
 	    break;
 	}
+#endif
 
     //Check for other system's command line parameters
     bool coreDump = true;
@@ -71,6 +75,7 @@ int main( int argc, char *argv[], char *envp[] )
 	}
 
     //Set the Dumpable state to be enabled
+#ifndef _WIN32
     if(coreDump) {
 	prctl(PR_SET_DUMPABLE, 1, 0, 0, 0);
 	// Set the core dump limitation to be unlimited
@@ -79,6 +84,9 @@ int main( int argc, char *argv[], char *envp[] )
 	rlim.rlim_max = RLIM_INFINITY;
 	setrlimit(RLIMIT_CORE, &rlim);
     }
+#else
+    (void)coreDump;
+#endif
 
     //Same load and start the core object TSYS
     SYS = new TSYS(argc, argv, envp);

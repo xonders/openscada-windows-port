@@ -80,6 +80,9 @@
 #ifdef HAVE_CONFIG_H
 # include "config.h"
 #endif
+#ifdef _WIN32
+# include "win32_compat.h"
+#endif
 #include "tbds.h"
 #include "tuis.h"
 #include "tarchives.h"
@@ -136,10 +139,21 @@ class TSYS : public TCntrNode
 
 		//Methods
 		STask( ) : thr(0), policy(0), phase(0), prior(0), tid(0), flgs(0), tm_beg(0), tm_end(0), tm_per(0), tm_pnt(0),
-		    cycleLost(0), lagMax(0), consMax(0)	{ }
+		    cycleLost(0), lagMax(0), consMax(0)
+#ifdef _WIN32
+		    , endRun(false), wakeEvt(NULL)
+#endif
+		{ }
 		STask( pthread_t ithr, char ipolicy, char iprior ) :
 		    thr(ithr), policy(ipolicy), phase(0), prior(iprior), tid(0), flgs(0), tm_beg(0), tm_end(0), tm_per(0), tm_pnt(0),
-		    cycleLost(0), lagMax(0), consMax(0)	{ }
+		    cycleLost(0), lagMax(0), consMax(0)
+#ifdef _WIN32
+		    , endRun(false), wakeEvt(NULL)
+#endif
+		{ }
+#ifdef _WIN32
+		~STask( ) { if(wakeEvt) oscd_win32_event_destroy(wakeEvt); }
+#endif
 
 		float consumpt( ) const	{ return tm_beg ? 1e-9*(tm_end-tm_beg) : 0; }
 		float period( ) const	{ return tm_beg ? 1e-9*(tm_per-tm_beg) : 0; }
@@ -155,6 +169,10 @@ class TSYS : public TCntrNode
 		void		*taskArg;
 		unsigned	flgs;
 		int64_t		tm_beg, tm_end, tm_per, tm_pnt, cycleLost, lagMax, consMax;
+#ifdef _WIN32
+		volatile bool	endRun;
+		void		*wakeEvt;
+#endif
 	};
 
 	// Remote station structure
@@ -255,7 +273,11 @@ class TSYS : public TCntrNode
 	}
 	ResMtx &cfgLoadSaveM( )	{ return mCfgLoadSaveM; }
 
+#ifdef _WIN32
+	static void sighandler( int signal );
+#else
 	static void sighandler( int signal, siginfo_t *siginfo, void *context );
+#endif
 
 	int	nCPU( )		{ return mN_CPU; }
 	float	sysClk( )	{ return mSysclc; }			//In MHz
@@ -525,7 +547,9 @@ class TSYS : public TCntrNode
 
 	map<string, ResMtx*>	mCommonLocks;
 
+#ifndef _WIN32
 	struct sigaction	sigActOrig;
+#endif
 };
 
 //*************************************************

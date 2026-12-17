@@ -21,7 +21,9 @@
 #ifndef RESALLOC_H
 #define RESALLOC_H
 
-#include <features.h>
+#ifndef _WIN32
+# include <features.h>
+#endif
 #include <pthread.h>
 
 #include <string>
@@ -33,7 +35,10 @@
 # define __ANDROID_API__ 0
 #endif
 
-#ifndef __GLIBC_PREREQ
+#if defined(_WIN32)
+# undef __GLIBC_PREREQ
+# define __GLIBC_PREREQ(maj, min)	0
+#elif !defined(__GLIBC_PREREQ)
 # define __GLIBC_PREREQ(maj, min)	1
 #endif
 

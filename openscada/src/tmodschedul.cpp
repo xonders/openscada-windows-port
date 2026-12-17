@@ -145,8 +145,10 @@ void TModSchedul::dirScan( const string &paths, vector<string> &files )
     files.clear();
 
     //Check and append present files
+#ifndef _WIN32
     dirent  *scanRez = NULL,
 	    *scanDirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
+#endif
     for(int off = 0; (path=TSYS::strParse(paths,0,";",&off)).size(); ) {
 	DIR *dirId = opendir(path.c_str());
 	if(dirId == NULL) {
@@ -157,14 +159,20 @@ void TModSchedul::dirScan( const string &paths, vector<string> &files )
 	    if(!(dirId=opendir(path.c_str()))) continue;
 	} else re.setPattern("", "p");
 
+#ifdef _WIN32
+	for(dirent *scanRez = NULL; (scanRez=readdir(dirId)) != NULL; ) {
+#else
 	while(readdir_r(dirId,scanDirent,&scanRez) == 0 && scanRez) {
+#endif
 	    if(strcmp("..",scanRez->d_name) == 0 || strcmp(".",scanRez->d_name) == 0 || !re.test(scanRez->d_name)) continue;
 	    modNm = path+"/"+scanRez->d_name;
 	    if(fileCheck(modNm)) files.push_back(modNm);
 	}
 	closedir(dirId);
     }
+#ifndef _WIN32
     free(scanDirent);
+#endif
 }
 
 bool TModSchedul::fileCheck( const string &iname )
@@ -174,7 +182,11 @@ bool TModSchedul::fileCheck( const string &iname )
 
     stat(iname.c_str(),&file_stat);
 
+#ifdef _WIN32
+    if(iname.size() <= 4 || iname.compare(iname.size()-4,4,".dll") != 0 || (file_stat.st_mode&S_IFMT) != S_IFREG) return false;
+#else
     if(iname.size() <= 3 || iname.compare(iname.size()-3,3,".so") != 0 || (file_stat.st_mode&S_IFMT) != S_IFREG) return false;
+#endif
     if(access(iname.c_str(),F_OK|R_OK) != 0)  return false;
     modNm = iname;
 
@@ -343,13 +355,23 @@ bool TModSchedul::chkAllowMod( const string &name )
 
     if(allowList().empty())	return false;
     if(sTrm(allowList()) != "*") {
-	for(int off = 0; (sel=TSYS::strSepParse(allowList(),0,';',&off)).size(); )
-	    if(sTrm(sel) == name || sTrm(sel) == nmFile) break;
+	for(int off = 0; (sel=TSYS::strSepParse(allowList(),0,';',&off)).size(); ) {
+	    string s = sTrm(sel);
+#ifdef _WIN32
+	    if(s.size() > 3 && s.compare(s.size()-3,3,".so") == 0) s.replace(s.size()-3, 3, ".dll");
+#endif
+	    if(s == name || s == nmFile) break;
+	}
 	if(sel.empty()) return false;
     }
 
-    for(int off = 0; (sel=TSYS::strSepParse(denyList(),0,';',&off)).size(); )
-	if(sTrm(sel) == name || sTrm(sel) == nmFile) return false;
+    for(int off = 0; (sel=TSYS::strSepParse(denyList(),0,';',&off)).size(); ) {
+	string s = sTrm(sel);
+#ifdef _WIN32
+	if(s.size() > 3 && s.compare(s.size()-3,3,".so") == 0) s.replace(s.size()-3, 3, ".dll");
+#endif
+	if(s == name || s == nmFile) return false;
+    }
 
     return true;
 }
