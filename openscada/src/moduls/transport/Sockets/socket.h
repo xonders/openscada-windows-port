@@ -236,7 +236,9 @@ class TSocketOut: public TTransportOut
 
 	int		type;			//Socket's types
 	struct sockaddr_in	nameIn;
+#ifndef _WIN32
 	struct sockaddr_un	nameUn;
+#endif
 
 	// Status atributes
 	string		connAddr;

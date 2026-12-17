@@ -18,17 +18,28 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/types.h>
-#include <sys/un.h>
-#include <sys/ioctl.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <netdb.h>
-#include <sys/socket.h>
-#include <sys/wait.h>
-#include <sys/select.h>
-#include <arpa/inet.h>
-#include <net/if.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <winsock2.h>
+# include <ws2tcpip.h>
+#else
+# include <sys/types.h>
+# include <sys/un.h>
+# include <sys/ioctl.h>
+# include <netinet/in.h>
+# include <netinet/tcp.h>
+# include <netdb.h>
+# include <sys/socket.h>
+# include <sys/wait.h>
+# include <sys/select.h>
+# include <arpa/inet.h>
+# include <net/if.h>
+#endif
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -40,6 +51,20 @@
 #include <tprotocols.h>
 #include <tmodule.h>
 #include "socket.h"
+#ifdef _WIN32
+# include "socket_win32.h"
+#else
+namespace Sockets {
+static inline int sockLastErr( ) { return errno; }
+static inline string sockErrStr( int err ) { return strerror(err); }
+static inline bool sockIsAgain( int err ) { return err == EAGAIN; }
+static inline bool sockIsIntr( int err ) { return err == EINTR; }
+static inline int sockClose( int fd ) { return close(fd); }
+static inline ssize_t sockRead( int fd, void *buf, size_t len ) { return read(fd, buf, len); }
+static inline ssize_t sockWrite( int fd, const void *buf, size_t len ) { return write(fd, buf, len); }
+static inline socklen_t sockAddrLen( const sockaddr_storage &ss ) { return sizeof(ss); }
+}
+#endif
 
 #ifdef HAVE_LINUX_CAN_H
 # include <linux/can.h>
@@ -115,7 +140,7 @@ TTransSock::TTransSock( string name ) : TTypeTransport(MOD_ID), use_getaddrinfo(
 
     modInfoMainSet(MOD_NAME, MOD_TYPE, MOD_VER, AUTHORS, DESCRIPTION, LICENSE, name);
 
-#if !__GLIBC_PREREQ(2,24)
+#if !defined(_WIN32) && !__GLIBC_PREREQ(2,24)
     use_getaddrinfo = false;
 #endif
 }
@@ -154,7 +179,7 @@ string TTransSock::addrResolve( const string &host, const string &port, vector<s
     string aErr;
     struct sockaddr_storage ss;
 
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !defined(_WIN32)
     if(!mod->use_getaddrinfo) {
 	// Checking for port
 	char sBuf[256];
@@ -260,12 +285,12 @@ string TTransSock::addrGet( const sockaddr_storage &addr )
 {
     if(((sockaddr*)&addr)->sa_family == AF_INET6) {
 	char aBuf[INET6_ADDRSTRLEN];
-	getnameinfo((sockaddr*)&addr, sizeof(addr), aBuf, sizeof(aBuf), 0, 0, NI_NUMERICHOST);
+	getnameinfo((sockaddr*)&addr, sockAddrLen(addr), aBuf, sizeof(aBuf), 0, 0, NI_NUMERICHOST);
 	return string("[") + aBuf + "]:" + i2s(ntohs(((sockaddr_in6*)&addr)->sin6_port));
     }
     else if(((sockaddr*)&addr)->sa_family == AF_INET) {
 	char aBuf[INET_ADDRSTRLEN];
-	getnameinfo((sockaddr*)&addr, sizeof(addr), aBuf, sizeof(aBuf), 0, 0, NI_NUMERICHOST);
+	getnameinfo((sockaddr*)&addr, sockAddrLen(addr), aBuf, sizeof(aBuf), 0, 0, NI_NUMERICHOST);
 	return string(aBuf) + ":" + i2s(ntohs(((sockaddr_in*)&addr)->sin_port));
     }
     else return "<UNKNOWN-FAMILY"+i2s(((sockaddr*)&addr)->sa_family)+">";
@@ -357,9 +382,12 @@ string TSocketIn::getStatus( )
 				s_type.c_str(), TSYS::cpct2str(trIn).c_str(), TSYS::cpct2str(trOut).c_str());
 	if(mess_lev() == TMess::Debug)
 	    rez += TSYS::strMess(_("Processing time %s[%s]. "), tm2s(1e-6*prcTm).c_str(), tm2s(1e-6*prcTmMax).c_str());
-	int bufSz, MSSsz; socklen_t sz = sizeof(socklen_t);
-	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (void*)&bufSz, &sz);
-	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (void*)&MSSsz, &sz);
+	int bufSz = 0, MSSsz = 0; socklen_t sz = sizeof(bufSz);
+	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (char*)&bufSz, &sz);
+#ifdef TCP_MAXSEG
+	sz = sizeof(MSSsz);
+	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (char*)&MSSsz, &sz);
+#endif
 	rez += TSYS::strMess(_("Size input buffer %s, MSS %s. "), TSYS::cpct2str(bufSz).c_str(), TSYS::cpct2str(MSSsz).c_str());
     }
 
@@ -410,7 +438,12 @@ void TSocketIn::start( )
 
     if(s_type == S_NM_TCP)	type = S_TCP;
     else if(s_type == S_NM_UDP)	type = S_UDP;
-    else if(s_type == S_NM_UNIX)type = S_UNIX;
+    else if(s_type == S_NM_UNIX)
+#ifndef _WIN32
+	type = S_UNIX;
+#else
+	throw TError(nodePath().c_str(), _("Error the socket type '%s'!"), s_type.c_str());
+#endif
     else if(s_type == S_NM_RAWCAN)
 #ifdef HAVE_LINUX_CAN_H
 	type = S_RAWCAN;
@@ -437,22 +470,34 @@ void TSocketIn::start( )
 	    sockaddr_storage &ss = addrs[iA];
 	    try {
 		if(type == S_TCP) {
-		    if((sockFd=socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0)) == -1)
-			throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(errno), errno);
+		    if((sockFd=(int)socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0)) == -1)
+			throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), s_type.c_str(), sockErrStr(sockLastErr()).c_str(), sockLastErr());
 
-		    int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &vl, sizeof(int));
-		    if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, &vl, sizeof(int)); }
-		    if(inBufLen()) { vl = inBufLen()*1024; setsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, &vl, sizeof(int)); }
+		    int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, (const char*)&vl, sizeof(int));
+#ifdef TCP_MAXSEG
+		    if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (const char*)&vl, sizeof(int)); }
+#endif
+		    if(inBufLen()) { vl = inBufLen()*1024; setsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (const char*)&vl, sizeof(int)); }
 
 		    connAddr = TTransSock::addrGet(ss);
 		}
 		else {
-		    if((sockFd=socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_DGRAM,0)) == -1)
-			throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(errno), errno);
+		    if((sockFd=(int)socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_DGRAM,0)) == -1)
+			throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), s_type.c_str(), sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		}
 
 		if(type == S_TCP) {
 		    if(mode() == M_Initiative) {						//Initiate connection
+#ifdef _WIN32
+			sockSetNonBlock(sockFd);
+			int rez = connect(sockFd, (sockaddr*)&ss, sockAddrLen(ss));
+			int cErr = rez ? sockLastErr() : 0;
+			if(rez == -1 && sockIsInProgress(cErr)) {
+			    int tmMs = (initAssocPrms().size() ? vmax(1,s2i(initAssocPrms())) : 5) * 1000;
+			    rez = sockConnectWait(sockFd, tmMs, cErr);
+			}
+			if(rez) throw TError(nodePath().c_str(), _("Error connecting the %s socket: '%s (%d)'!"), s_type.c_str(), sockErrStr(cErr).c_str(), cErr);
+#else
 			int flags = fcntl(sockFd, F_GETFL, 0);
 			fcntl(sockFd, F_SETFL, flags|O_NONBLOCK);
 			int rez = connect(sockFd, (sockaddr*)&ss, sizeof(ss));
@@ -467,26 +512,27 @@ void TSocketIn::start( )
 			    else rez = -1;
 			}
 			if(rez) throw TError(nodePath().c_str(), _("Error connecting the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(errno), errno);
-			else if(addon.size()) write(sockFd, addon.data(), addon.size());	//Writing the identification sequence
+#endif
+			else if(addon.size()) sockWrite(sockFd, addon.data(), addon.size());	//Writing the identification sequence
 		    }
-		    else if(bind(sockFd,(sockaddr*)&ss,sizeof(ss)) == -1) {			//Waiting connection
-			int rez = errno;
+		    else if(bind(sockFd,(sockaddr*)&ss,sockAddrLen(ss)) == -1) {			//Waiting connection
+			int rez = sockLastErr();
 			shutdown(sockFd, SHUT_RDWR);
-			throw TError(nodePath().c_str(), _("Error binding the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(rez), rez);
+			throw TError(nodePath().c_str(), _("Error binding the %s socket: '%s (%d)'!"), s_type.c_str(), sockErrStr(rez).c_str(), rez);
 		    }
 		    listen(sockFd, maxQueue());
 		}
 		else if(type == S_UDP) {
-		    if(bind(sockFd,(sockaddr*)&ss,sizeof(ss)) == -1) {
-			int rez = errno;
+		    if(bind(sockFd,(sockaddr*)&ss,sockAddrLen(ss)) == -1) {
+			int rez = sockLastErr();
 			shutdown(sockFd, SHUT_RDWR);
-			throw TError(nodePath().c_str(), _("Error binding the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(rez), rez);
+			throw TError(nodePath().c_str(), _("Error binding the %s socket: '%s (%d)'!"), s_type.c_str(), sockErrStr(rez).c_str(), rez);
 		    }
 		}
 	    } catch(TError &err) {
 		aErr = err.mess;
-		if(sockFd >= 0 && close(sockFd) != 0)
-		    mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+		if(sockFd >= 0 && sockClose(sockFd) != 0)
+		    mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		sockFd = -1;
 		continue;	//Try next
 	    }
@@ -495,6 +541,7 @@ void TSocketIn::start( )
 
 	if(sockFd < 0) throw TError(nodePath(), aErr);
     }
+#ifndef _WIN32
     else if(type == S_UNIX) {
 	if((sockFd=socket(PF_UNIX,SOCK_STREAM,0)) == -1)
 	    throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), s_type.c_str(), strerror(errno), errno);
@@ -523,6 +570,7 @@ void TSocketIn::start( )
 	}
 	listen(sockFd, maxQueue());
     }
+#endif
 #ifdef HAVE_LINUX_CAN_H
     else if(type == S_RAWCAN) {
 	if((sockFd=socket(PF_CAN,SOCK_RAW,CAN_RAW)) == -1)
@@ -558,8 +606,8 @@ void TSocketIn::start( )
 	    connNumb++;
 	}
 	catch(TError &err) {
-	    if(close(sockFd) != 0)
-		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+	    if(sockClose(sockFd) != 0)
+		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 	    sockFd = -1;
 	    delete sin;
 	    throw;
@@ -587,8 +635,8 @@ void TSocketIn::stop( )
 
     shutdown(sockFd, SHUT_RDWR);
 
-    if(sockFd >= 0 && mode() != M_Initiative && close(sockFd) != 0)
-	mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+    if(sockFd >= 0 && mode() != M_Initiative && sockClose(sockFd) != 0)
+	mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
     sockFd = -1;
 
     if(type == S_UNIX) remove(path.c_str());
@@ -641,15 +689,16 @@ int TSocketIn::writeTo( const string &sender, const string &data )
 	    ssize_t wL = 1;
 	    unsigned wOff = 0;
 	    for( ; wOff != data.size(); wOff += wL) {
-		if((wL=write(sId,data.data()+wOff,data.size()-wOff)) <= 0) {
-		    if(wL == 0 || (wL < 0 && errno == EAGAIN)) {
+		if((wL=sockWrite(sId,data.data()+wOff,data.size()-wOff)) <= 0) {
+		    int sErr = sockLastErr();
+		    if(wL == 0 || (wL < 0 && sockIsAgain(sErr))) {
 			tv.tv_sec = 1; tv.tv_usec = 0;		//?!?! Where to get the time?
 			FD_ZERO(&rw_fd); FD_SET(sId, &rw_fd);
 			int kz = select(sId+1, NULL, &rw_fd, NULL, &tv);
 			if(kz > 0 && FD_ISSET(sId,&rw_fd)) { wL = 0; continue; }
 			//?!?! Maybe some flush
 		    }
-		    mess_err(nodePath().c_str(), (wL < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),strerror(errno),errno).c_str() :
+		    mess_err(nodePath().c_str(), (wL < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),sockErrStr(sErr).c_str(),sErr).c_str() :
 							    _("No data wrote"));
 		    break;
 		}
@@ -732,8 +781,8 @@ void *TSocketIn::Task( void *sock_in )
 	FD_ZERO(&rd_fd); FD_SET(sock->sockFd,&rd_fd);
 
 	int kz = select(sock->sockFd+1, &rd_fd, NULL, NULL, &tv);
-	if(kz < 0 && errno != EINTR) {
-	    mess_err(sock->nodePath().c_str(), _("Closing the input transport by the error \"%s (%d)\""), strerror(errno), errno);
+	if(kz < 0 && !sockIsIntr(sockLastErr())) {
+	    mess_err(sock->nodePath().c_str(), _("Closing the input transport by the error \"%s (%d)\""), sockErrStr(sockLastErr()).c_str(), sockLastErr());
 	    break;
 	}
 	if(kz <= 0 || !FD_ISSET(sock->sockFd, &rd_fd)) continue;
@@ -742,7 +791,7 @@ void *TSocketIn::Task( void *sock_in )
 	struct sockaddr *sadr = (struct sockaddr*) &sockStor;;
 	socklen_t sadrLen = sizeof(sockStor);
 	if(sock->type == S_TCP) {
-	    int sockFdCL = accept(sock->sockFd, sadr, &sadrLen);
+	    int sockFdCL = (int)accept(sock->sockFd, sadr, &sadrLen);
 	    if(sockFdCL != -1) {
 		string sender = TTransSock::addrHost(TTransSock::addrGet(sockStor));
 
@@ -751,8 +800,8 @@ void *TSocketIn::Task( void *sock_in )
 			(sock->protocols().empty() && sock->associateTrs(true).size() >= sock->maxFork()))
 		{
 		    sock->clsConnByLim++;
-		    if(close(sockFdCL) != 0)
-			mess_warning(sock->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFdCL, strerror(errno), errno);
+		    if(sockClose(sockFdCL) != 0)
+			mess_warning(sock->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFdCL, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		    continue;
 		}
 
@@ -786,12 +835,12 @@ void *TSocketIn::Task( void *sock_in )
 	    }
 	}
 	else if(sock->type == S_UNIX) {
-	    int sockFdCL = accept(sock->sockFd, NULL, NULL);
+	    int sockFdCL = (int)accept(sock->sockFd, NULL, NULL);
 	    if(sockFdCL != -1) {
 		if(sock->clId.size() >= sock->maxFork()) {
 		    sock->clsConnByLim++;
-		    if(close(sockFdCL) != 0)
-			mess_warning(sock->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFdCL, strerror(errno), errno);
+		    if(sockClose(sockFdCL) != 0)
+			mess_warning(sock->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFdCL, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		    continue;
 		}
 		SSockIn *sin = new SSockIn(sock, sockFdCL, "");
@@ -873,8 +922,10 @@ void *TSocketIn::Task( void *sock_in )
 
     //Finding up already registered to terminate
     MtxAlloc res(sock->sockRes, true);
+#ifndef _WIN32
     for(map<int, SSockIn*>::iterator iId = sock->clId.begin(); iId != sock->clId.end(); ++iId)
 	if(iId->second->pid) pthread_kill(iId->second->pid, SIGALRM);
+#endif
     res.unlock();
     TSYS::eventWait(sock->clFree, true, string(MOD_ID)+": "+sock->id()+_(" stopping client tasks ..."));
 
@@ -922,17 +973,19 @@ void *TSocketIn::ClTask( void *s_inf )
 
 	    FD_ZERO(&rw_fd); FD_SET(s.sock, &rw_fd);
 	    int kz = select(s.sock+1, &rw_fd, NULL, NULL, &tv);
-	    if((kz == 0 && !pollPrt) || (kz == -1 && errno == EINTR) || (kz > 0 && !FD_ISSET(s.sock,&rw_fd))) continue;
+	    int sErr = (kz < 0) ? sockLastErr() : 0;
+	    if((kz == 0 && !pollPrt) || (kz == -1 && sockIsIntr(sErr)) || (kz > 0 && !FD_ISSET(s.sock,&rw_fd))) continue;
 	    if(kz < 0) {
 		if(mess_lev() == TMess::Debug)
-		    mess_debug(s.s->nodePath().c_str(), _("Terminated by the error \"%s (%d)\""), strerror(errno), errno);
-		if(s.s->logLen()) s.s->pushLogMess(TSYS::strMess(_("%d:Terminated by the error \"%s (%d)\"\n"),s.sock,strerror(errno),errno));
+		    mess_debug(s.s->nodePath().c_str(), _("Terminated by the error \"%s (%d)\""), sockErrStr(sErr).c_str(), sErr);
+		if(s.s->logLen()) s.s->pushLogMess(TSYS::strMess(_("%d:Terminated by the error \"%s (%d)\"\n"),s.sock,sockErrStr(sErr).c_str(),sErr));
 		break;
 	    }
 
 	    ssize_t r_len = 0;
-	    if(kz && (r_len=read(s.sock,buf,sizeof(buf))) <= 0) {
-		if(s.s->logLen()) s.s->pushLogMess(TSYS::strMess(_("%d:Terminated by the reading %d error \"%s (%d)\"\n"),s.sock,r_len,strerror(errno),errno));
+	    if(kz && (r_len=sockRead(s.sock,buf,sizeof(buf))) <= 0) {
+		sErr = sockLastErr();
+		if(s.s->logLen()) s.s->pushLogMess(TSYS::strMess(_("%d:Terminated by the reading %d error \"%s (%d)\"\n"),s.sock,(int)r_len,sockErrStr(sErr).c_str(),sErr));
 		break;
 	    }
 	    s.s->dataRes().lock();
@@ -960,15 +1013,16 @@ void *TSocketIn::ClTask( void *s_inf )
 		    mess_debug(s.s->nodePath().c_str(), _("Wrote message %s to '%s'."), TSYS::cpct2str(answ.size()).c_str(), s.sender.c_str());
 		ssize_t wL = 1;
 		for(unsigned wOff = 0; wOff != answ.size(); wOff += wL) {
-		    if((wL=write(s.sock,answ.data()+wOff,answ.size()-wOff)) <= 0) {
-			if(wL == 0 || (wL < 0 && errno == EAGAIN)) {
+		    if((wL=sockWrite(s.sock,answ.data()+wOff,answ.size()-wOff)) <= 0) {
+			int wErr = sockLastErr();
+			if(wL == 0 || (wL < 0 && sockIsAgain(wErr))) {
 			    tv.tv_sec = 1; tv.tv_usec = 0;		//?!?! Where to get the time?
 			    FD_ZERO(&rw_fd); FD_SET(s.sock, &rw_fd);
 			    kz = select(s.sock+1, NULL, &rw_fd, NULL, &tv);
 			    if(kz > 0 && FD_ISSET(s.sock,&rw_fd)) { wL = 0; continue; }
 			    //?!?! Maybe some flush
 			}
-			string err = (wL < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),strerror(errno),errno) : _("No data wrote");
+			string err = (wL < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),sockErrStr(wErr).c_str(),wErr) : _("No data wrote");
 			if(s.s->logLen()) s.s->pushLogMess(TSYS::strMess(_("Error writing: %s"), err.c_str()));
 			mess_err(s.s->nodePath().c_str(), "%s", err.c_str());
 			s.s->dataRes().lock();
@@ -1104,8 +1158,8 @@ void TSocketIn::clientUnreg( SSockIn *so )
 	    if(logLen()) pushLogMess(TSYS::strMess(_("Client %d from '%s' disconnected"),so->sock,so->sender.c_str()));
 
 	    shutdown(iId->first, SHUT_RDWR);
-	    if(close(iId->first) != 0)
-		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), iId->first, strerror(errno), errno);
+	    if(sockClose(iId->first) != 0)
+		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), iId->first, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 	    clS[iId->second->sender]--;
 	    clId.erase(iId);
 	    delete so;
@@ -1257,9 +1311,12 @@ string TSocketOut::getStatus( )
 	rez += TSYS::strMess(_("%s traffic in %s, out %s. "), s_type.c_str(), TSYS::cpct2str(trIn).c_str(), TSYS::cpct2str(trOut).c_str());
 	if(mess_lev() == TMess::Debug && respTmMax)
 	    rez += TSYS::strMess(_("Response time %s[%s]. "), tm2s(1e-6*respTm).c_str(), tm2s(1e-6*respTmMax).c_str());
-	int bufSz, MSSsz; socklen_t sz = sizeof(socklen_t);
-	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (void*)&bufSz, &sz);
-	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (void*)&MSSsz, &sz);
+	int bufSz = 0, MSSsz = 0; socklen_t sz = sizeof(bufSz);
+	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (char*)&bufSz, &sz);
+#ifdef TCP_MAXSEG
+	sz = sizeof(MSSsz);
+	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (char*)&MSSsz, &sz);
+#endif
 	rez += TSYS::strMess(_("Size input buffer %s, MSS %s. "), TSYS::cpct2str(bufSz).c_str(), TSYS::cpct2str(MSSsz).c_str());
     }
 
@@ -1344,7 +1401,12 @@ void TSocketOut::start( int itmCon )
     if(s_type == S_NM_SOCKET)	type = S_FORCE;
     else if(s_type == S_NM_TCP)	type = S_TCP;
     else if(s_type == S_NM_UDP)	type = S_UDP;
-    else if(s_type == S_NM_UNIX)type = S_UNIX;
+    else if(s_type == S_NM_UNIX)
+#ifndef _WIN32
+	type = S_UNIX;
+#else
+	throw TError(nodePath().c_str(), _("Error the socket type '%s'!"), s_type.c_str());
+#endif
     else if(s_type == S_NM_RAWCAN)
 #ifdef HAVE_LINUX_CAN_H
 	type = S_RAWCAN;
@@ -1356,13 +1418,24 @@ void TSocketOut::start( int itmCon )
 
     if(type == S_FORCE) {
 	sockFd = s2i(TSYS::strParse(addr_,0,":",&aOff));
-	int rez;
 	if(sockFd < 0)	throw TError(nodePath(), _("The force socket is deactivated!"));
-	else if((rez=fcntl(sockFd,F_GETFL,0)) < 0 || fcntl(sockFd,F_SETFL,rez|O_NONBLOCK) < 0) {
-	    if(close(sockFd) != 0)
-		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
-	    throw TError(nodePath().c_str(), _("Error the force socket %d using: '%s (%d)'!"), sockFd, strerror(errno), errno);
+#ifdef _WIN32
+	else if(sockSetNonBlock(sockFd) != 0) {
+	    int sErr = sockLastErr();
+	    if(sockClose(sockFd) != 0)
+		mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
+	    throw TError(nodePath().c_str(), _("Error the force socket %d using: '%s (%d)'!"), sockFd, sockErrStr(sErr).c_str(), sErr);
 	}
+#else
+	else {
+	    int rez;
+	    if((rez=fcntl(sockFd,F_GETFL,0)) < 0 || fcntl(sockFd,F_SETFL,rez|O_NONBLOCK) < 0) {
+		if(close(sockFd) != 0)
+		    mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+		throw TError(nodePath().c_str(), _("Error the force socket %d using: '%s (%d)'!"), sockFd, strerror(errno), errno);
+	    }
+	}
+#endif
     }
     else if(type == S_TCP || type == S_UDP) {
 	string	aErr,
@@ -1384,15 +1457,17 @@ void TSocketOut::start( int itmCon )
 		try {
 		    //Create socket
 		    if(type == S_TCP) {
-			if((sockFd=socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0)) == -1)
-			    throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), S_NM_TCP, strerror(errno), errno);
+			if((sockFd=(int)socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0)) == -1)
+			    throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), S_NM_TCP, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 
-			int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &vl, sizeof(int));
-			if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, &vl, sizeof(int)); }
+			int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, (const char*)&vl, sizeof(int));
+#ifdef TCP_MAXSEG
+			if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (const char*)&vl, sizeof(int)); }
+#endif
 		    }
 		    else if(type == S_UDP) {
-			if((sockFd=socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_DGRAM,0)) == -1)
-			    throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), S_NM_UDP, strerror(errno), errno);
+			if((sockFd=(int)socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_DGRAM,0)) == -1)
+			    throw TError(nodePath().c_str(), _("Error creating the %s socket: '%s (%d)'!"), S_NM_UDP, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		    }
 
 		    connAddr = TTransSock::addrGet(ss);
@@ -1400,6 +1475,19 @@ void TSocketOut::start( int itmCon )
 		    if(logLen()) pushLogMess(TSYS::strMess(_("Connecting to '%s'"), connAddr.c_str()));
 
 		    //Connect to the socket
+#ifdef _WIN32
+		    sockSetNonBlock(sockFd);
+		    int rez = connect(sockFd, (sockaddr*)&ss, sockAddrLen(ss));
+		    int cErr = rez ? sockLastErr() : 0;
+		    if(rez == -1 && sockIsInProgress(cErr))
+			rez = sockConnectWait(sockFd, itmCon, cErr);
+		    if(rez) {
+			if(mess_lev() == TMess::Debug)
+			    mess_debug(nodePath().c_str(), _("Error connecting during the time %s: '%s (%d)'"), tm2s(1e-3*itmCon).c_str(), sockErrStr(cErr).c_str(), cErr);
+			throw TError(nodePath().c_str(), _("Error connecting to the internet socket '%s:%s' during the timeout, it seems in down or inaccessible: '%s (%d)'!"),
+			    host_.c_str(), port.c_str(), sockErrStr(cErr).c_str(), cErr);
+		    }
+#else
 		    int flags = fcntl(sockFd, F_GETFL, 0);
 		    fcntl(sockFd, F_SETFL, flags|O_NONBLOCK);
 		    int rez = connect(sockFd, (sockaddr*)&ss, sizeof(ss));
@@ -1418,10 +1506,11 @@ void TSocketOut::start( int itmCon )
 			throw TError(nodePath().c_str(), _("Error connecting to the internet socket '%s:%s' during the timeout, it seems in down or inaccessible: '%s (%d)'!"),
 			    host_.c_str(), port.c_str(), strerror(errno), errno);
 		    }
+#endif
 		} catch(TError &err) {
 		    aErr = err.mess;
-		    if(sockFd >= 0 && close(sockFd) != 0)
-			mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+		    if(sockFd >= 0 && sockClose(sockFd) != 0)
+			mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 		    sockFd = -1;
 		    continue;	//Try next
 		}
@@ -1432,6 +1521,7 @@ void TSocketOut::start( int itmCon )
 
 	if(sockFd < 0) throw TError(nodePath(), aErr);
     }
+#ifndef _WIN32
     else if(type == S_UNIX) {
 	string path = TSYS::strParse(addr_, 0, ":", &aOff);
 	if(!path.size()) path = "/tmp/oscada";
@@ -1450,6 +1540,7 @@ void TSocketOut::start( int itmCon )
 	}
 	fcntl(sockFd, F_SETFL, fcntl(sockFd,F_GETFL,0)|O_NONBLOCK);
     }
+#endif
 #ifdef HAVE_LINUX_CAN_H
     else if(type == S_RAWCAN) {
 	if((sockFd = socket(PF_CAN, SOCK_RAW, CAN_RAW)) == -1)
@@ -1502,8 +1593,8 @@ void TSocketOut::stop( )
     //Close connection
     if(sockFd >= 0) {
 	shutdown(sockFd, SHUT_RDWR);
-	if(close(sockFd) != 0)
-	    mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+	if(sockClose(sockFd) != 0)
+	    mess_warning(nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sockErrStr(sockLastErr()).c_str(), sockLastErr());
 	sockFd = -1;
 	//To prevent of reusing the closed socket at a possible start
 	if(type == S_FORCE)	{ runSt = false; setAddr(S_NM_SOCKET ":-1"); modifClr(); }
@@ -1547,20 +1638,26 @@ repeate:
 
 	    // Input buffer clear
 	    char tbuf[100];
-	    while(!notReq && read(sockFd,tbuf,sizeof(tbuf)) > 0) ;
+	    while(!notReq && sockRead(sockFd,tbuf,sizeof(tbuf)) > 0) ;
 	    // Write request
 	    if(mTmRep && (TSYS::curTime()-mLstReqTm) < (1e3*mTmRep))
 		TSYS::sysSleep(1e-6*((1e3*mTmRep)-(TSYS::curTime()-mLstReqTm)));
 
 	    for(int wOff = 0; wOff != oLen; wOff += kz)
-		if((kz=write(sockFd,oBuf+wOff,oLen-wOff)) <= 0) {
-		    if(kz == 0 || (kz < 0 && errno == EAGAIN)) {
+		if((kz=sockWrite(sockFd,oBuf+wOff,oLen-wOff)) <= 0) {
+		    int sErr = sockLastErr();
+		    if(kz == 0 || (kz < 0 && sockIsAgain(sErr))) {
+#ifdef _WIN32
+			kz = sockSelectWait(sockFd, true, time/2);
+			if(kz > 0) { kz = 0; continue; }
+#else
 			tv.tv_sec  = (time/2)/1000; tv.tv_usec = 1000*((time/2)%1000);
 			FD_ZERO(&rw_fd); FD_SET(sockFd, &rw_fd);
 			kz = select(sockFd+1, NULL, &rw_fd, NULL, &tv);
 			if(kz > 0 && FD_ISSET(sockFd,&rw_fd)) { kz = 0; continue; }
+#endif
 		    }
-		    err = (kz < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),strerror(errno),errno) : _("No data wrote");
+		    err = (kz < 0) ? TSYS::strMess(_("Error writing '%s (%d)'"),sockErrStr(sErr).c_str(),sErr) : _("No data wrote");
 		    stop();
 		    if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error writing: %s"), err.c_str());
 		    if(logLen()) pushLogMess(TSYS::strMess(_("Error writing: %s"), err.c_str()));
@@ -1585,9 +1682,13 @@ repeate:
 
 	//Read reply
 	if(iBuf != NULL && iLen > 0) {
+#ifdef _WIN32
+	    kz = sockSelectWait(sockFd, false, time);
+#else
 	    tv.tv_sec  = time/1000; tv.tv_usec = 1000*(time%1000);
 	    FD_ZERO(&rw_fd); FD_SET(sockFd, &rw_fd);
 	    kz = select(sockFd+1, &rw_fd, NULL, NULL, &tv);
+#endif
 	    if(kz == 0) {
 		err = _("Reading timeouted.");
 		if(!notReq) {
@@ -1610,18 +1711,23 @@ repeate:
 		throw TError(nodePath(), err);
 	    }
 	    else if(kz < 0) {
-		err = TSYS::strMess("%s (%d)", strerror(errno), errno);
+		int sErr = sockLastErr();
+		err = TSYS::strMess("%s (%d)", sockErrStr(sErr).c_str(), sErr);
 		if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error reading (select): %s"), err.c_str());
 		if(logLen()) pushLogMess(TSYS::strMess(_("Error reading (select): %s"), err.c_str()));
 		stop();
 		mLstReqTm = TSYS::curTime();
 		throw TError(nodePath().c_str(),_("Error reading (select): %s"), err.c_str());
 	    }
+#ifdef _WIN32
+	    else if(kz > 0) {
+#else
 	    else if(FD_ISSET(sockFd,&rw_fd)) {
+#endif
 		//!!!! Reading in that way since some time read() return < 0 after the select() pass,
 		//     especially from initiative connections.
 		// * Force waiting any data in the request mode and not EAGAIN
-		for(int iRtr = 0; (iB=read(sockFd,iBuf,iLen)) < 0 && errno == EAGAIN && iRtr < /*time*/mTmNext; ++iRtr)
+		for(int iRtr = 0; (iB=sockRead(sockFd,iBuf,iLen)) < 0 && sockIsAgain(sockLastErr()) && iRtr < /*time*/mTmNext; ++iRtr)
 		    TSYS::sysSleep(1e-3);
 
 		// * Force errors
@@ -1629,7 +1735,8 @@ repeate:
 		//!!!! Zero can be also after disconection by peer and possible undetected here for the not request mode,
 		//     that can be easily tested on stopping the ModBus input service
 		if(iB < 0 || (iB == 0 && writeReq && !notReq)) {
-		    err = (iB < 0) ? TSYS::strMess(_("Error reading '%s (%d)'"),strerror(errno),errno) : TSYS::strMess(_("No data, the connection seems closed"));
+		    int sErr = sockLastErr();
+		    err = (iB < 0) ? TSYS::strMess(_("Error reading '%s (%d)'"),sockErrStr(sErr).c_str(),sErr) : TSYS::strMess(_("No data, the connection seems closed"));
 		    if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error reading: %s"), err.c_str());
 		    if(logLen()) pushLogMess(TSYS::strMess(_("Error reading: %s"), err.c_str()));
 		    if(!notReq && writeReq) {
