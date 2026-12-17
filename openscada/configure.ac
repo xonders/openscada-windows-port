@@ -12,8 +12,15 @@ AC_PREFIX_DEFAULT(/usr)
 oscd_modulpref="oscd_"
 
 AC_CANONICAL_TARGET
+case "$host_os" in
+    mingw*) os_win32=yes ;;
+    *) os_win32=no ;;
+esac
+AM_CONDITIONAL([OS_WIN32], [test "x$os_win32" = "xyes"])
+
 AM_INIT_AUTOMAKE([1.10 subdir-objects])
 AC_CONFIG_HEADER(src/config.h)
+AC_SUBST([AM_CPPFLAGS], ['-I$(top_srcdir)/src'])
 
 AC_LANG(C++)
 
@@ -22,7 +29,7 @@ AC_LANG(C++)
 
 AC_ENABLE_SHARED(yes)
 AC_ENABLE_STATIC(yes)
-LT_INIT([dlopen])
+LT_INIT([dlopen win32-dll])
 
 # AM_GNU_GETTEXT
 
@@ -49,9 +56,14 @@ AM_SANITY_CHECK
 # Checking for the header files
 AC_HEADER_DIRENT
 # AC_HEADER_STDC
-AC_HEADER_SYS_WAIT
-AC_CHECK_HEADERS([time.h signal.h fcntl.h math.h errno.h unistd.h dirent.h stdio.h stdarg.h stdlib.h dlfcn.h locale.h pthread.h sys/types.h sys/stat.h sys/time.h sys/utsname.h],[],
-    AC_MSG_ERROR([Some GLibC headers are not found. Install or check the GLibC developing package!]))
+if test "x$os_win32" = "xyes"; then
+    AC_CHECK_HEADERS([time.h signal.h fcntl.h math.h errno.h unistd.h dirent.h stdio.h stdarg.h stdlib.h dlfcn.h locale.h pthread.h sys/types.h sys/stat.h sys/time.h winsock2.h ws2tcpip.h],[],
+	AC_MSG_ERROR([Some MinGW/Win32 headers are not found!]))
+else
+    AC_HEADER_SYS_WAIT
+    AC_CHECK_HEADERS([time.h signal.h fcntl.h math.h errno.h unistd.h dirent.h stdio.h stdarg.h stdlib.h dlfcn.h locale.h pthread.h sys/types.h sys/stat.h sys/time.h sys/utsname.h],[],
+	AC_MSG_ERROR([Some GLibC headers are not found. Install or check the GLibC developing package!]))
+fi
 AC_CHECK_HEADERS([string vector map exception typeinfo deque],[],
     AC_MSG_ERROR([Some STL headers are not found. Install or check the STL of StdC++ developing package!]))
 AC_CHECK_HEADERS([langinfo.h syscall.h iconv.h libintl.h pthread.h], [], AC_MSG_NOTICE([Some system headers aren't found - disabled]))
@@ -86,6 +98,7 @@ AC_STRUCT_TM
 
 AC_SUBST(LIB_CORE)
 AC_SUBST(LIB_MOD)
+AC_SUBST(LIB_MOD_LDFLAGS)
 
 ix86=no;
 if test $target_cpu = "i386" -o $target_cpu = "i486" -o $target_cpu = "i586" -o $target_cpu = "i686" -o \
@@ -139,6 +152,10 @@ AC_ARG_ENABLE(CoreLibStatic, AS_HELP_STRING([--enable-CoreLibStatic],[enable Ope
 AM_CONDITIONAL([CoreLibStatic], [test $enable_CoreLibStatic != no])
 AC_ARG_ENABLE(CoreLibVersion, AS_HELP_STRING([--disable-CoreLibVersion],[disable version for OpenSCADA core library.]), [], [enable_CoreLibVersion=yes;])
 if test $enable_CoreLibVersion = yes; then liboscada_la_LDFLAGS="-version-info ${oscd_LIBREVISION}"; else liboscada_la_LDFLAGS="-avoid-version"; fi
+if test "x$os_win32" = "xyes"; then
+    liboscada_la_LDFLAGS="${liboscada_la_LDFLAGS} -no-undefined -Wl,--export-all-symbols"
+    LIB_MOD_LDFLAGS="-no-undefined -Wl,--export-all-symbols"
+fi
 AC_SUBST(liboscada_la_LDFLAGS)
 AC_ARG_ENABLE(LibGD, AS_HELP_STRING([--enable-LibGD], [enable/force of using the library LibGD into the core or the modules]), [], [enable_LibGD=no;])
 AC_ARG_ENABLE(AllModuls,
@@ -179,7 +196,8 @@ if test $enable_LibGD = yes; then
     AC_DEFINE(HAVE_GD_FORCE, 1, [LibGD: Force the library using into the core and modules])
     LIBS="${LIBS}${gdlib_LIBS} "
 fi
-LIB_CORE=${LIBS}
+LIB_CORE_SYS="${LIBS}"
+LIB_CORE=""
 
 AC_SUBST(BldMods)
 AC_SUBST(BldInclMods)
@@ -295,9 +313,14 @@ AX_MOD_Archive_EN(DBArch, [disable or enable[=incl] compilation module Archive.D
 
 # Transport modules
 AX_MOD_Transport_EN(Sockets, [disable or enable[=incl] compilation module Transport.Sockets], disable, incl, [
-    AC_CHECK_HEADERS([linux/can.h], [], AC_MSG_NOTICE([linux/can.h header isn't found - disabled]))
-    AC_CHECK_HEADERS([sys/un.h sys/socket.h sys/select.h arpa/inet.h netinet/in.h netdb.h], [],
-	AC_MSG_ERROR([Transport.Sockets: Some GLibC network headers aren't found. Install or check the GLibC development package!]))
+    if test "x$os_win32" = "xyes"; then
+	AC_CHECK_HEADERS([winsock2.h ws2tcpip.h], [],
+	    AC_MSG_ERROR([Transport.Sockets: WinSock2 headers aren't found!]))
+    else
+	AC_CHECK_HEADERS([linux/can.h], [], AC_MSG_NOTICE([linux/can.h header isn't found - disabled]))
+	AC_CHECK_HEADERS([sys/un.h sys/socket.h sys/select.h arpa/inet.h netinet/in.h netdb.h], [],
+	    AC_MSG_ERROR([Transport.Sockets: Some GLibC network headers aren't found. Install or check the GLibC development package!]))
+    fi
 ])
 AX_MOD_Transport_EN(Serial, [disable or enable[=incl] compilation module Transport.Serial], disable, incl, [
     AC_CHECK_HEADERS([linux/serial.h linux/i2c-dev.h linux/spi/spidev.h], [], AC_MSG_NOTICE([Some Linux headers aren't found - disabled]))
@@ -434,6 +457,12 @@ AX_MOD_Special_EN(FLibComplex1, [disable or enable[=incl] compilation module Spe
 AC_MSG_RESULT(===========================================)
 
 AC_DEFINE_UNQUOTED(MODS_INCL, "${ModsIncl}", [Modules list of included/builtin to the core.])
+
+# Place system libs after included/builtin convenience archives (required by MinGW ld)
+LIB_CORE="${LIB_CORE}${LIB_CORE_SYS}"
+if test "x$os_win32" = "xyes"; then
+    LIB_CORE="${LIB_CORE} -lws2_32"
+fi
 
 # Clear libs list after PKG_CHECK_MODULES
 LIBS=""

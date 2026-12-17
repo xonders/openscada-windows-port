@@ -10,7 +10,7 @@ messages:
 	done
 
 install-I18N:
-	@catalogs=`find ./po -name \*.po` ; \
+	@catalogs=`find $(srcdir)/po -name \*.po` ; \
 	name=$(I18N_mod).mo ; \
 	for cat in $$catalogs; do \
 	  mkdir -p $(DESTDIR)$(localedir)/`basename $$cat .po`/LC_MESSAGES ; \
@@ -20,7 +20,7 @@ install-I18N:
 	done
 
 uninstall-I18N:
-	@catalogs=`find ./po -name \*.po` ; \
+	@catalogs=`find $(srcdir)/po -name \*.po` ; \
 	name=$(I18N_mod).mo ; \
 	for cat in $$catalogs; do \
 	  rm -f $$name $(DESTDIR)$(localedir)/`basename $$cat .po`/LC_MESSAGES/$$name ; \

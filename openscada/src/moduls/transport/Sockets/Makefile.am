@@ -8,7 +8,11 @@ tr_Sockets_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = tr_Sockets.la
 tr_Sockets_la_LIBTOOLFLAGS = --tag=disable-static
-tr_Sockets_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+tr_Sockets_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+tr_Sockets_la_LIBADD = $(LIB_MOD)
+if OS_WIN32
+tr_Sockets_la_LIBADD += -lws2_32
+endif
 endif
 
 tr_Sockets_la_SOURCES = socket.cpp

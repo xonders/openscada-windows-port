@@ -28,6 +28,7 @@ cd "${BUILD_DIR}"
 echo "==> Configuring OpenSCADA (Stage 1: Remote Qt Client)"
 "${SRC_DIR}/configure" \
     --prefix="${DIST_DIR}" \
+    CoreLibNmToDlOpen=liboscada.dll \
     --disable-CoreLibVersion \
     --disable-AllModuls \
     --enable-Sockets=incl \
