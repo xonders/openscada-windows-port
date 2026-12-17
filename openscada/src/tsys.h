@@ -54,7 +54,11 @@
 #define DB_CFG		"<cfg>"
 #define DB_NULL		"<NULL>"
 
-#define DEF_ModPath	oscd_moddir_full
+#ifdef _WIN32
+# define DEF_ModPath	oscd_win32_mod_dir(oscd_moddir_full)
+#else
+# define DEF_ModPath	oscd_moddir_full
+#endif
 
 #include <sys/types.h>
 #include <signal.h>

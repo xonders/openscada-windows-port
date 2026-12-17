@@ -18,6 +18,7 @@
 
 #include <winsock2.h>
 #include <windows.h>
+#include <fcntl.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,12 +73,14 @@ int oscd_win32_setenv( const char *name, const char *value, int overwrite )
 {
     if(!name || !name[0]) return -1;
     if(!overwrite && getenv(name) != NULL) return 0;
+    SetEnvironmentVariableA(name, value ? value : "");
     return _putenv_s(name, value ? value : "") == 0 ? 0 : -1;
 }
 
 int oscd_win32_unsetenv( const char *name )
 {
     if(!name || !name[0]) return -1;
+    SetEnvironmentVariableA(name, NULL);
     return _putenv_s(name, "") == 0 ? 0 : -1;
 }
 
@@ -258,6 +261,19 @@ int oscd_win32_set_thread_priority( int prior )
 void oscd_win32_wsa_init( void )
 {
     if(InterlockedIncrement(&s_wsaRefCnt) == 1) {
+	_set_fmode(_O_BINARY);
+	// Allow dlopen() of modules in subdirectories (e.g. modules/ui_*.dll)
+	// to resolve Qt5/runtime DLLs located next to openscada.exe even under
+	// LOAD_WITH_ALTERED_SEARCH_PATH without requiring PATH modification.
+	const char *exeDir = oscd_win32_exe_dir();
+	if(exeDir && exeDir[0]) {
+	    char exeDirWin[MAX_PATH * 4];
+	    strncpy(exeDirWin, exeDir, sizeof(exeDirWin) - 1);
+	    exeDirWin[sizeof(exeDirWin) - 1] = '\0';
+	    for(char *p = exeDirWin; *p; ++p)
+		if(*p == '/') *p = '\\';
+	    SetDllDirectoryA(exeDirWin);
+	}
 	WSADATA wsa;
 	WSAStartup(MAKEWORD(2, 2), &wsa);
     }
@@ -267,6 +283,123 @@ void oscd_win32_wsa_cleanup( void )
 {
     if(InterlockedDecrement(&s_wsaRefCnt) == 0)
 	WSACleanup();
+}
+
+static bool oscd_win32_path_exists( const char *path, bool wantDir )
+{
+    DWORD attr = GetFileAttributesA(path);
+    if(attr == INVALID_FILE_ATTRIBUTES) return false;
+    return wantDir ? ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0) : ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0);
+}
+
+const char *oscd_win32_exe_dir( void )
+{
+    static char s_exeDir[MAX_PATH * 4] = {0};
+    if(!s_exeDir[0]) {
+	DWORD len = GetModuleFileNameA(NULL, s_exeDir, (DWORD)(sizeof(s_exeDir) - 1));
+	if(len > 0 && len < sizeof(s_exeDir)) {
+	    s_exeDir[len] = '\0';
+	    for(char *p = s_exeDir; *p; ++p)
+		if(*p == '\\') *p = '/';
+	    char *slash = strrchr(s_exeDir, '/');
+	    if(slash) *slash = '\0';
+	} else {
+	    strncpy(s_exeDir, ".", sizeof(s_exeDir) - 1);
+	}
+    }
+    return s_exeDir;
+}
+
+const char *oscd_win32_locale_dir( const char *fallback )
+{
+    static char s_locDir[MAX_PATH * 4] = {0};
+    if(!s_locDir[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	snprintf(s_locDir, sizeof(s_locDir), "%s/locale", exeDir);
+	if(!oscd_win32_path_exists(s_locDir, true)) {
+	    snprintf(s_locDir, sizeof(s_locDir), "%s/../share/locale", exeDir);
+	    if(!oscd_win32_path_exists(s_locDir, true))
+		strncpy(s_locDir, fallback ? fallback : "", sizeof(s_locDir) - 1);
+	}
+    }
+    return s_locDir;
+}
+
+const char *oscd_win32_mod_dir( const char *fallback )
+{
+    static char s_modDir[MAX_PATH * 4] = {0};
+    if(!s_modDir[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	snprintf(s_modDir, sizeof(s_modDir), "%s/modules", exeDir);
+	if(!oscd_win32_path_exists(s_modDir, true)) {
+	    snprintf(s_modDir, sizeof(s_modDir), "%s/../lib/openscada", exeDir);
+	    if(!oscd_win32_path_exists(s_modDir, true))
+		strncpy(s_modDir, fallback ? fallback : "", sizeof(s_modDir) - 1);
+	}
+    }
+    return s_modDir;
+}
+
+const char *oscd_win32_conf_file( const char *fallback )
+{
+    static char s_confFile[MAX_PATH * 4] = {0};
+    if(!s_confFile[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	snprintf(s_confFile, sizeof(s_confFile), "%s/oscada.xml", exeDir);
+	if(!oscd_win32_path_exists(s_confFile, false)) {
+	    snprintf(s_confFile, sizeof(s_confFile), "%s/../etc/oscada.xml", exeDir);
+	    if(!oscd_win32_path_exists(s_confFile, false))
+		strncpy(s_confFile, fallback ? fallback : "", sizeof(s_confFile) - 1);
+	}
+    }
+    return s_confFile;
+}
+
+const char *oscd_win32_ico_dir( const char *fallback )
+{
+    static char s_icoDir[MAX_PATH * 4] = {0};
+    if(!s_icoDir[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	char cand[MAX_PATH * 4];
+	snprintf(cand, sizeof(cand), "%s/icons", exeDir);
+	if(oscd_win32_path_exists(cand, true)) {
+	    snprintf(s_icoDir, sizeof(s_icoDir), "icons;%s", cand);
+	} else {
+	    snprintf(cand, sizeof(cand), "%s/../share/openscada/icons", exeDir);
+	    if(oscd_win32_path_exists(cand, true))
+		snprintf(s_icoDir, sizeof(s_icoDir), "icons;%s", cand);
+	    else
+		strncpy(s_icoDir, fallback ? fallback : "icons", sizeof(s_icoDir) - 1);
+	}
+    }
+    return s_icoDir;
+}
+
+const char *oscd_win32_detect_lang( void )
+{
+    static char s_lang[64] = {0};
+    if(!s_lang[0]) {
+	WCHAR wloc[LOCALE_NAME_MAX_LENGTH] = {0};
+	if(GetUserDefaultLocaleName(wloc, LOCALE_NAME_MAX_LENGTH) > 0) {
+	    int pos = 0, dashes = 0;
+	    for(int i = 0; wloc[i] && pos < (int)sizeof(s_lang) - 8; ++i) {
+		WCHAR c = wloc[i];
+		if(c == L'-' || c == L'_') {
+		    if(++dashes > 1) break;
+		    s_lang[pos++] = '_';
+		} else if((c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9')) {
+		    s_lang[pos++] = (char)c;
+		}
+	    }
+	    if(pos >= 2) {
+		s_lang[pos] = '\0';
+		strcat(s_lang, ".UTF-8");
+	    } else {
+		s_lang[0] = '\0';
+	    }
+	}
+    }
+    return s_lang;
 }
 
 void *oscd_win32_event_create( void )

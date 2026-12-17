@@ -54,9 +54,14 @@
 #define DEF_ClockRT	false
 #define DEF_HTaskPer	1
 #define DEF_User	"root"
-#define DEF_ConfFile	sysconfdir_full "/oscada.xml"
+#ifdef _WIN32
+# define DEF_ConfFile	oscd_win32_conf_file(sysconfdir_full "/oscada.xml")
+# define DEF_IcoDir	oscd_win32_ico_dir("icons;" oscd_datadir_full "/icons")
+#else
+# define DEF_ConfFile	sysconfdir_full "/oscada.xml"
+# define DEF_IcoDir	"icons;" oscd_datadir_full "/icons"
+#endif
 #define DEF_WorkDB	DB_CFG
-#define DEF_IcoDir	"icons;" oscd_datadir_full "/icons"
 #define DEF_DocDir	"docs;" oscd_datadir_full "/docs"
 #define DEF_MainCPUs	""
 #define DEF_TaskInvPhs	10
@@ -955,7 +960,11 @@ void TSYS::load_( )
     mStopSignal = 0;
 
     //Check for the custom (not project) mode
+#ifdef _WIN32
+    setPrjCustMode(!prjNm().size());
+#else
     setPrjCustMode(!prjNm().size() && cmdOpt("config").size());
+#endif
     //Check for the project lock
     if(prjNm().size() && prjLockUpdPer() && !prjLock("hold")) {
 	mess_sys(TMess::Warning, _("Impossible to hold the project lock! Seems the project '%s' already running."), prjNm().c_str());

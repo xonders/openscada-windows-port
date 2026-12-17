@@ -119,6 +119,14 @@ int oscd_win32_set_thread_priority( int prior );
 void oscd_win32_wsa_init( void );
 void oscd_win32_wsa_cleanup( void );
 
+// Portable executable-relative path and locale helpers
+const char *oscd_win32_exe_dir( void );
+const char *oscd_win32_locale_dir( const char *fallback );
+const char *oscd_win32_mod_dir( const char *fallback );
+const char *oscd_win32_conf_file( const char *fallback );
+const char *oscd_win32_ico_dir( const char *fallback );
+const char *oscd_win32_detect_lang( void );
+
 // Lightweight Win32 Event wrapper (avoids pulling <windows.h> into public headers)
 void *oscd_win32_event_create( void );
 void oscd_win32_event_destroy( void *evt );

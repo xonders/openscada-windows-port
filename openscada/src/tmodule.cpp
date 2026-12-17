@@ -46,7 +46,12 @@ TModule::TModule( const string &id ) : mModId(id)
     lcId = string("oscd_")+mModId;
 
 #if HAVE_LIBINTL_H
+# ifdef _WIN32
+    bindtextdomain(lcId.c_str(), oscd_win32_locale_dir(localedir_full));
+    bind_textdomain_codeset(lcId.c_str(), "UTF-8");
+# else
     bindtextdomain(lcId.c_str(), localedir_full);
+# endif
 #endif
 
     //Dynamic string translation hook

@@ -76,6 +76,13 @@ TMess::TMess( ) : IOCharSet(DEF_IOCharSet), mMessLevel(DEF_MessLev), mLogDir(DEF
     char *lc = getenv("LC_ALL");
     if(lc) { setenv("LANG", lc, 0); unsetenv("LC_ALL"); }
 
+#ifdef _WIN32
+    if(!getenv("LANGUAGE") && !getenv("LC_MESSAGES") && !getenv("LANG")) {
+	const char *wlang = oscd_win32_detect_lang();
+	if(wlang && wlang[0]) setenv("LANG", wlang, 0);
+    }
+#endif
+
     setenv("LC_NUMERIC", "C", 1);
     setlocale(LC_ALL, "");
 #ifdef HAVE_LANGINFO_H
@@ -83,7 +90,12 @@ TMess::TMess( ) : IOCharSet(DEF_IOCharSet), mMessLevel(DEF_MessLev), mLogDir(DEF
 #endif
 
 #if HAVE_LIBINTL_H
+# ifdef _WIN32
+    bindtextdomain(PACKAGE, oscd_win32_locale_dir(localedir_full));
+    bind_textdomain_codeset(PACKAGE, "UTF-8");
+# else
     bindtextdomain(PACKAGE, localedir_full);
+# endif
     textdomain(PACKAGE);
 #endif
 
