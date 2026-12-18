@@ -1,0 +1,32 @@
+#include <winver.h>
+
+IDI_APPICON ICON "openscada.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     0,9,9,0
+PRODUCTVERSION  0,9,9,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS__WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "OpenSCADA Project"
+            VALUE "FileDescription",  "OpenSCADA SCADA/HMI Client"
+            VALUE "FileVersion",      "0.9.9"
+            VALUE "InternalName",     "openscada"
+            VALUE "LegalCopyright",   "Copyright (C) 2003-2026 Roman Savochenko (GPLv2)"
+            VALUE "OriginalFilename", "openscada.exe"
+            VALUE "ProductName",      "OpenSCADA"
+            VALUE "ProductVersion",   "0.9.9"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
