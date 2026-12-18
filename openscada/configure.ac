@@ -214,7 +214,7 @@ AC_MSG_RESULT([========== Check for building modules =============])
 # DB modules
 AX_MOD_DB_EN(SQLite, [disable or enable[=incl] compilation module DB.SQLite], disable, incl, [
     PKG_CHECK_MODULES(sqlite3, [sqlite3 > 3],
-	AC_CHECK_LIB(sqlite3, sqlite3_open, [], AC_MSG_ERROR([SQLite3 library isn't usable!])),
+	AC_CHECK_LIB(sqlite3, sqlite3_open, [:], AC_MSG_ERROR([SQLite3 library isn't usable!])),
 	AC_MSG_ERROR([DB.SQLite: SQLite3 developing resources aren't found. Install or check the SQLite3 development package!]))
 ])
 AX_MOD_DB_EN(MySQL, [disable or enable[=incl] compilation module DB.MySQL], disable, incl, [
