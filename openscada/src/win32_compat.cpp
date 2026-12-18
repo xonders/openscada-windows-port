@@ -411,6 +411,177 @@ const char *oscd_win32_doc_dir( const char *fallback )
     return s_docDir;
 }
 
+const char *oscd_win32_start_cfg( const char *fallback )
+{
+    static char s_startCfg[MAX_PATH * 4] = {0};
+    if(!s_startCfg[0]) {
+	const char *exeDir = oscd_win32_exe_dir();
+	snprintf(s_startCfg, sizeof(s_startCfg), "%s/oscada_start.xml", exeDir);
+	if(!oscd_win32_path_exists(s_startCfg, false)) {
+	    snprintf(s_startCfg, sizeof(s_startCfg), "%s/../etc/oscada_start.xml", exeDir);
+	    if(!oscd_win32_path_exists(s_startCfg, false)) {
+		snprintf(s_startCfg, sizeof(s_startCfg), "%s/oscada.xml", exeDir);
+		if(!oscd_win32_path_exists(s_startCfg, false))
+		    strncpy(s_startCfg, fallback ? fallback : "", sizeof(s_startCfg) - 1);
+	    }
+	}
+    }
+    return s_startCfg;
+}
+
+const char *oscd_win32_data_dir( const char *fallback )
+{
+    static char s_dataDir[MAX_PATH * 4] = {0};
+    static int s_init = 0;
+    if(!s_init) {
+	s_init = 1;
+	const char *exeDir = oscd_win32_exe_dir();
+	char cand[MAX_PATH * 4];
+	snprintf(cand, sizeof(cand), "%s/projects", exeDir);
+	if(oscd_win32_path_exists(cand, true)) {
+	    strncpy(s_dataDir, cand, sizeof(s_dataDir) - 1);
+	} else if(fallback && fallback[0] && oscd_win32_path_exists(fallback, true)) {
+	    strncpy(s_dataDir, fallback, sizeof(s_dataDir) - 1);
+	}
+    }
+    return s_dataDir;
+}
+
+int oscd_win32_valid_prj_name( const char *prj )
+{
+    if(!prj || !prj[0] || strcmp(prj, ".") == 0 || strcmp(prj, "..") == 0) return 0;
+    for(const char *p = prj; *p; ++p) {
+	unsigned char c = (unsigned char)*p;
+	if(c < 32 || c == '/' || c == '\\' || c == ':' || c == '*' ||
+	   c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+	    return 0;
+    }
+    return 1;
+}
+
+int oscd_win32_pid_alive( int pid )
+{
+    if(pid <= 0) return 0;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+    if(!h) return (GetLastError() == ERROR_ACCESS_DENIED) ? 1 : 0;
+    DWORD code = 0;
+    BOOL ok = GetExitCodeProcess(h, &code);
+    CloseHandle(h);
+    return (ok && code == STILL_ACTIVE) ? 1 : 0;
+}
+
+int oscd_win32_mkdir_p( const char *path )
+{
+    if(!path || !path[0]) return -1;
+    char tmp[MAX_PATH * 4];
+    strncpy(tmp, path, sizeof(tmp) - 1);
+    tmp[sizeof(tmp) - 1] = '\0';
+    for(char *p = tmp; *p; ++p)
+	if(*p == '\\') *p = '/';
+    size_t len = strlen(tmp);
+    while(len > 1 && tmp[len - 1] == '/' && !(len == 3 && tmp[1] == ':'))
+	tmp[--len] = '\0';
+
+    for(char *p = tmp + 1; *p; ++p) {
+	if(*p == '/') {
+	    if(p == tmp + 2 && tmp[1] == ':') continue; // Skip drive root "C:/"
+	    *p = '\0';
+	    if(!oscd_win32_path_exists(tmp, true)) _mkdir(tmp);
+	    *p = '/';
+	}
+    }
+    if(oscd_win32_path_exists(tmp, true)) return 0;
+    return (_mkdir(tmp) == 0 || oscd_win32_path_exists(tmp, true)) ? 0 : -1;
+}
+
+int oscd_win32_copy_file( const char *src, const char *dst )
+{
+    if(!src || !src[0] || !dst || !dst[0]) return -1;
+    return CopyFileA(src, dst, FALSE) ? 0 : -1;
+}
+
+int oscd_win32_copy_dir_rec( const char *src, const char *dst )
+{
+    if(!src || !src[0] || !dst || !dst[0]) return -1;
+    if(oscd_win32_mkdir_p(dst) != 0) return -1;
+
+    char pat[MAX_PATH * 4];
+    snprintf(pat, sizeof(pat), "%s/*", src);
+    WIN32_FIND_DATAA fd;
+    HANDLE hFind = FindFirstFileA(pat, &fd);
+    if(hFind == INVALID_HANDLE_VALUE) return 0;
+
+    int rc = 0;
+    do {
+	if(strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+	char sChild[MAX_PATH * 4], dChild[MAX_PATH * 4];
+	snprintf(sChild, sizeof(sChild), "%s/%s", src, fd.cFileName);
+	snprintf(dChild, sizeof(dChild), "%s/%s", dst, fd.cFileName);
+	if(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+	    if(oscd_win32_copy_dir_rec(sChild, dChild) != 0) rc = -1;
+	} else {
+	    if(!CopyFileA(sChild, dChild, FALSE)) rc = -1;
+	}
+    } while(FindNextFileA(hFind, &fd));
+
+    FindClose(hFind);
+    return rc;
+}
+
+int oscd_win32_rmdir_rec( const char *path )
+{
+    if(!path || !path[0] || strstr(path, "..") != NULL) return -1;
+    size_t len = strlen(path);
+    if(len <= 3 && path[1] == ':') return -1; // Refuse drive roots like "C:/"
+
+    char pat[MAX_PATH * 4];
+    snprintf(pat, sizeof(pat), "%s/*", path);
+    WIN32_FIND_DATAA fd;
+    HANDLE hFind = FindFirstFileA(pat, &fd);
+    if(hFind != INVALID_HANDLE_VALUE) {
+	do {
+	    if(strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+	    char child[MAX_PATH * 4];
+	    snprintf(child, sizeof(child), "%s/%s", path, fd.cFileName);
+	    if(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+		oscd_win32_rmdir_rec(child);
+	    } else {
+		SetFileAttributesA(child, FILE_ATTRIBUTE_NORMAL);
+		DeleteFileA(child);
+	    }
+	} while(FindNextFileA(hFind, &fd));
+	FindClose(hFind);
+    }
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    return RemoveDirectoryA(path) ? 0 : -1;
+}
+
+int oscd_win32_run_hidden( const char *cmdLine, const char *workDir )
+{
+    if(!cmdLine || !cmdLine[0]) return -1;
+    char cmdBuf[4096];
+    strncpy(cmdBuf, cmdLine, sizeof(cmdBuf) - 1);
+    cmdBuf[sizeof(cmdBuf) - 1] = '\0';
+
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    memset(&pi, 0, sizeof(pi));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+
+    if(!CreateProcessA(NULL, cmdBuf, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, workDir, &si, &pi))
+	return -1;
+
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD exitCode = 1;
+    GetExitCodeProcess(pi.hProcess, &exitCode);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)exitCode;
+}
+
 const char *oscd_win32_detect_lang( void )
 {
     static char s_lang[64] = {0};

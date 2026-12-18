@@ -953,7 +953,14 @@ void TSYS::load_( )
     if(!prjNm().size()) {
 	setPrjNm(cmdOpt("projName"));
 	if(prjNm().empty()) {
+#ifdef _WIN32
+	    TArrayObj *rez = TRegExp("openscada_(.+?)(?:\\.exe)?$").match(cmdOpt(""));
+	    if(rez && rez->size() >= 2 && strcasecmp(rez->arGet(1).getS().c_str(), "con") == 0) {
+		delete rez; rez = NULL;
+	    }
+#else
 	    TArrayObj *rez = TRegExp("openscada_(.+)$").match(cmdOpt(""));
+#endif
 	    if(rez) {
 		if(rez->size() >= 2) setPrjNm(rez->arGet(1).getS());
 		delete rez;
@@ -966,11 +973,7 @@ void TSYS::load_( )
     mStopSignal = 0;
 
     //Check for the custom (not project) mode
-#ifdef _WIN32
-    setPrjCustMode(!prjNm().size());
-#else
     setPrjCustMode(!prjNm().size() && cmdOpt("config").size());
-#endif
     //Check for the project lock
     if(prjNm().size() && prjLockUpdPer() && !prjLock("hold")) {
 	mess_sys(TMess::Warning, _("Impossible to hold the project lock! Seems the project '%s' already running."), prjNm().c_str());
@@ -2281,12 +2284,18 @@ string TSYS::prjUserDir( )
     if(userDir.empty() && !cmdOptPresent("projUserDir"))	userDir = "~/.openscada";
     size_t posHome = userDir.find("~/");
     if(posHome != string::npos) {
-	const char *hEnv = getenv("HOME");
 #ifdef _WIN32
-	if(!hEnv) hEnv = getenv("USERPROFILE");
+	const char *hEnv = getenv("USERPROFILE");
+	if(!hEnv) hEnv = getenv("HOME");
+#else
+	const char *hEnv = getenv("HOME");
 #endif
 	if(hEnv) userDir.replace(posHome, 2, string(hEnv)+"/");
     }
+#ifdef _WIN32
+    for(size_t i = 0; i < userDir.size(); ++i)
+	if(userDir[i] == '\\') userDir[i] = '/';
+#endif
 
     return userDir;
 }
@@ -2296,6 +2305,60 @@ bool TSYS::prjSwitch( const string &prj, bool toCreate )
     //Check for the project availability in folder of preinstalled ones for writibility and next in the user folder
     struct stat file_stat;
 
+#ifdef _WIN32
+    if(!oscd_win32_valid_prj_name(prj.c_str())) return false;
+
+    string uDir = prjUserDir();
+    string sysDir = oscd_win32_data_dir("");
+    string prjDir = uDir.size() ? (uDir + "/" + prj) : "";
+    string prjCfg = prjDir.size() ? (prjDir + "/oscada.xml") : "";
+
+    if(uDir.size()) {
+	oscd_win32_mkdir_p(uDir.c_str());
+	bool hasPrjDir = (stat(prjDir.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFDIR);
+	if(!hasPrjDir) {
+	    string sysPrjDir = sysDir.size() ? (sysDir + "/" + prj) : "";
+	    if(sysPrjDir.size() && stat(sysPrjDir.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFDIR) {
+		oscd_win32_copy_dir_rec(sysPrjDir.c_str(), prjDir.c_str());
+		hasPrjDir = true;
+	    } else if(toCreate) {
+		hasPrjDir = (oscd_win32_mkdir_p(prjDir.c_str()) == 0);
+	    }
+	}
+	if(hasPrjDir) {
+	    if(stat(prjCfg.c_str(),&file_stat) != 0 && toCreate) {
+		const char *tpl = oscd_win32_start_cfg("");
+		if(tpl && tpl[0]) oscd_win32_copy_file(tpl, prjCfg.c_str());
+	    }
+	    oscd_win32_mkdir_p((prjDir + "/ARCHIVES/MESS").c_str());
+	    oscd_win32_mkdir_p((prjDir + "/ARCHIVES/VAL").c_str());
+
+	    // Clean up stale lock file if owning PID is no longer alive
+	    string lkPath = prjDir + "/lock";
+	    int lkHd = open(lkPath.c_str(), O_RDONLY);
+	    if(lkHd >= 0) {
+		char lbuf[64] = {0};
+		ssize_t rlen = read(lkHd, lbuf, sizeof(lbuf) - 1);
+		close(lkHd);
+		int lpid = 0;
+		if(rlen <= 0 || sscanf(lbuf, "%d", &lpid) < 1 || (lpid != (int)getpid() && !oscd_win32_pid_alive(lpid)))
+		    remove(lkPath.c_str());
+	    }
+	}
+    }
+
+    if(!(prjDir.size() && stat(prjDir.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFDIR && access(prjDir.c_str(), W_OK) == 0 &&
+	stat(prjCfg.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFREG))
+    {
+	if(!sysDir.size()) return false;
+	prjDir = sysDir + "/" + prj;
+	if(!(stat(prjDir.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFDIR && access(prjDir.c_str(), W_OK) == 0))
+	    return false;
+	prjCfg = prjDir + "/oscada.xml";
+	if(!(stat(prjCfg.c_str(),&file_stat) == 0 && (file_stat.st_mode&S_IFMT) == S_IFREG))
+	    return false;
+    }
+#else
     //Call the projects manager procedure
 #if defined(__ANDROID__)
     if(access(bindir_full "/openscada-proj",F_OK) == 0 && access(bindir_full "/openscada-proj",X_OK) != 0)
@@ -2329,6 +2392,7 @@ bool TSYS::prjSwitch( const string &prj, bool toCreate )
 		return false;
 	}
     }
+#endif
 
     // Switch to the found project
     //  Set the project configuration file in "--config", name in "--statName", change the work directory
@@ -2369,7 +2433,11 @@ bool TSYS::prjLock( const char *cmd )
 		mess_warning(nodePath().c_str(), _("Closing the file %d error '%s (%d)'!"), hd, strerror(errno), errno);
 	    if(!toRemove) {
 		int pid = 0, tm = 0;
+#ifdef _WIN32
+		toRemove = ((sscanf(buf,"%d %d",&pid,&tm) < 2) || pid == getpid() || !oscd_win32_pid_alive(pid) || abs(sysTm()-tm) > 2*prjLockUpdPer());
+#else
 		toRemove = ((sscanf(buf,"%d %d",&pid,&tm) < 2) || pid == getpid() || abs(sysTm()-tm) > 2*prjLockUpdPer());
+#endif
 	    }
 	    if(toRemove) remove(prjLockFile.c_str());
 	}
@@ -3402,12 +3470,21 @@ void TSYS::ctrListFS( XMLNode *nd, const string &fsBaseIn, const string &fileExt
     int pathLev = 0;
 
     //Source path check and normalize
+#ifdef _WIN32
+    bool winDrive = (fsBaseIn.size() >= 2 && fsBaseIn[1] == ':');
+    bool fromRoot = (fsBaseIn.size() && (fsBaseIn[0] == '/' || winDrive));
+#else
     bool fromRoot = (fsBaseIn.size() && fsBaseIn[0] == '/');
+#endif
     nd->childAdd("el")->setText("/");
     if(TSYS::pathLev(fsBaseIn,0) != ".") nd->childAdd("el")->setText(".");
     string fsBase, tEl;
     for(int off = 0; (tEl=TSYS::pathLev(fsBaseIn,0,false,&off)).size(); pathLev++) {
+#ifdef _WIN32
+	fsBase += ((pathLev || (fromRoot && !winDrive))?"/":"")+tEl;
+#else
 	fsBase += ((pathLev || fromRoot)?"/":"")+tEl;
+#endif
 	nd->childAdd("el")->setText(fsBase);
     }
     if(fromRoot && pathLev == 0) fsBase = "/";
@@ -3420,7 +3497,12 @@ void TSYS::ctrListFS( XMLNode *nd, const string &fsBaseIn, const string &fileExt
 
     //From work directory check
     string fsBaseCor = fsBase;
+#ifdef _WIN32
+    if(winDrive && fsBaseCor.size() == 2) fsBaseCor += "/";
+    if(!fsBaseCor.size() || (fsBaseCor[0] != '/' && fsBaseCor[0] != '.' && !(fsBaseCor.size() >= 2 && fsBaseCor[1] == ':'))) fsBaseCor = "./"+fsBaseCor;
+#else
     if(!fsBaseCor.size() || (fsBaseCor[0] != '/' && fsBaseCor[0] != '.')) fsBaseCor = "./"+fsBaseCor;
+#endif
 
     //Child items process
     vector<string> its, fits;

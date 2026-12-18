@@ -128,7 +128,18 @@ const char *oscd_win32_mod_dir( const char *fallback );
 const char *oscd_win32_conf_file( const char *fallback );
 const char *oscd_win32_ico_dir( const char *fallback );
 const char *oscd_win32_doc_dir( const char *fallback );
+const char *oscd_win32_start_cfg( const char *fallback );
+const char *oscd_win32_data_dir( const char *fallback );
 const char *oscd_win32_detect_lang( void );
+
+// Native Windows project management helpers (replacing POSIX openscada-proj script)
+int oscd_win32_valid_prj_name( const char *prj );
+int oscd_win32_pid_alive( int pid );
+int oscd_win32_mkdir_p( const char *path );
+int oscd_win32_copy_file( const char *src, const char *dst );
+int oscd_win32_copy_dir_rec( const char *src, const char *dst );
+int oscd_win32_rmdir_rec( const char *path );
+int oscd_win32_run_hidden( const char *cmdLine, const char *workDir );
 
 // Lightweight Win32 Event wrapper (avoids pulling <windows.h> into public headers)
 void *oscd_win32_event_create( void );
