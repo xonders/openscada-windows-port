@@ -13,12 +13,13 @@ gettext-devel
 mingw-w64-ucrt-x86_64-gcc
 mingw-w64-ucrt-x86_64-pkgconf
 
-# OpenSCADA core libraries
+# OpenSCADA core & DB libraries
 mingw-w64-ucrt-x86_64-pcre2
 mingw-w64-ucrt-x86_64-zlib
 mingw-w64-ucrt-x86_64-libiconv
 mingw-w64-ucrt-x86_64-gettext-runtime
 mingw-w64-ucrt-x86_64-dlfcn
+mingw-w64-ucrt-x86_64-sqlite3
 
 # Qt5 UI (QTStarter, QTCfg, Vision + SVG graphics plugin)
 mingw-w64-ucrt-x86_64-qt5-base

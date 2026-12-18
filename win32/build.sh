@@ -15,6 +15,7 @@ JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 if [[ "${MSYSTEM:-}" != "UCRT64" ]]; then
     echo "WARNING: Expected MSYSTEM=UCRT64 (got '${MSYSTEM:-unset}')."
 fi
+export ACLOCAL_PATH="/ucrt64/share/aclocal${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
 
 echo "==> Running autoreconf in ${SRC_DIR}"
 (
@@ -25,12 +26,15 @@ echo "==> Running autoreconf in ${SRC_DIR}"
 mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
 
-echo "==> Configuring OpenSCADA (Stage 1: Remote Qt Client)"
+echo "==> Configuring OpenSCADA (Stage 2: Remote Qt Client + BD.SQLite + Projects)"
 "${SRC_DIR}/configure" \
+    --build=x86_64-w64-mingw32 \
+    --host=x86_64-w64-mingw32 \
     --prefix="${DIST_DIR}" \
     CoreLibNmToDlOpen=liboscada.dll \
     --disable-CoreLibVersion \
     --disable-AllModuls \
+    --enable-SQLite \
     --enable-Sockets=incl \
     --enable-SelfSystem=incl \
     --with-qt5=yes \

@@ -31,7 +31,7 @@ pacman -Syu --noconfirm
 pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 ```
 
-## Building (Stage 1: Remote Qt Client)
+## Building (Stage 2: Remote Qt Client + BD.SQLite + Projects)
 From the **MSYS2 UCRT64** shell:
 ```bash
 ./win32/build.sh
@@ -42,22 +42,24 @@ From the **MSYS2 UCRT64** shell (after `build.sh`):
 ```bash
 ./win32/package.sh
 ```
-This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~80 MB) containing:
+This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) containing:
 - `openscada.exe` (Windows GUI subsystem — launches with no console window)
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
-- `modules/` (`ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
-- Qt5 runtime DLLs (including `Qt5Svg.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
-- `oscada.xml` (copied from `win32/oscada_client.xml`), `icons/`, `locale/`
+- `modules/` (`bd_SQLite.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
+- Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
+- `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
 
 The folder can be copied to any 64-bit Windows machine without installing MSYS2 or Qt.
 
-## Running & Connecting to Remote OpenSCADA Stations
-1. Launch `openscada.exe` (or `openscada.bat`) for a clean GUI launch without a console window. Use `openscada_debug.bat` (or `openscada_con.exe --help`) for console logs or CLI options.
-2. In **QTStarter**, open **QTCfg** or **Vision**:
-   - **Add a remote station in GUI:** open **QTCfg** -> **Transports** -> **External hosts** -> add host (`Transport = Sockets`, `Address = TCP:<ip>:10005`, remote user/password) and click **Save** (saved directly into `oscada.xml`).
-   - **Or edit `oscada.xml` directly:** uncomment and edit the `<fld .../>` entry inside `<node id="sub_Transport"><tbl id="ExtTansp">`.
-3. Open **Vision** — by default on Windows (`VCAstation = *`), it prompts to select a remote VCA station and user without requiring a local `VCAEngine`.
-4. To auto-launch `QTCfg` or `Vision` immediately on startup, set `<prm id="StartMod">QTCfg</prm>` (or `Vision`) in `oscada.xml`.
-5. UI language follows the Windows user locale automatically (UTF-8); uncomment `<prm id="Lang">uk_UA.UTF-8</prm>` or `en_US.UTF-8` in `oscada.xml` to override.
+## Running, Projects, & Remote OpenSCADA Stations
+1. **Project Manager mode (default):** launch `openscada.exe` (or `openscada.bat`) without `--config`. **QTStarter** opens the Projects Manager showing projects in `%USERPROFILE%\.openscada\` (override with `--projUserDir=<dir>`):
+   - Click **Create/update project** to create a new SQLite-backed project (`oscada.xml` + `St.db`).
+   - Double-click a project (or pass `--projName=<Name>`) to launch or switch projects seamlessly.
+   - Right-click a project for **BackUp**, **Restore**, or **Remove** (backups use Windows built-in `tar.exe`).
+2. **Direct custom-config mode:** launch `openscada.exe --config=oscada.xml` to bypass the project list and use a single config file directly.
+3. **Debug console logs:** launch `openscada_debug.bat` (or `openscada_con.exe --help`).
+4. **Remote stations:** inside any project's **QTCfg** -> **Transports** -> **External hosts**, add remote OpenSCADA stations (`Transport = Sockets`, `Address = TCP:<ip>:10005`, user/password) and click **Save** (stored in the project's `St.db` SQLite database).
+5. **Vision:** by default on Windows (`VCAstation = *`), **Vision** prompts to select a remote VCA station and user without requiring a local `VCAEngine`.
+6. **UI language:** follows the Windows user locale automatically (UTF-8); set `<prm id="Lang">uk_UA.UTF-8</prm>` or `en_US.UTF-8` (or pass `--lang=...`) to override.

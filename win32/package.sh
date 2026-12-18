@@ -37,12 +37,15 @@ fi
 cp -f "${DIST_DIR}/bin/liboscada.dll" "${PKG_DIR}/"
 cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
 
-echo "==> Copying client configuration, icons, and localizations"
+echo "==> Copying client configuration, project template, icons, and localizations"
 if [[ -n "${SAVED_CFG}" ]]; then
     mv -f "${SAVED_CFG}" "${PKG_DIR}/oscada.xml"
     echo "    Preserved existing oscada.xml (set OVERWRITE_CONFIG=1 to reset)"
 else
     cp -f "${SCRIPT_DIR}/oscada_client.xml" "${PKG_DIR}/oscada.xml"
+fi
+if [[ -f "${SCRIPT_DIR}/oscada_start.xml" ]]; then
+    cp -f "${SCRIPT_DIR}/oscada_start.xml" "${PKG_DIR}/oscada_start.xml"
 fi
 
 if [[ -d "${ROOT_DIR}/data/icons" ]]; then
@@ -135,9 +138,9 @@ if [[ "${STRIP_BINARIES}" == "1" ]]; then
 fi
 
 echo "==> Writing Windows batch launchers"
-printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "%%~dp0openscada.exe" --config="%%~dp0oscada.xml" %%*\r\n' \
+printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "%%~dp0openscada.exe" %%*\r\n' \
     > "${PKG_DIR}/openscada.bat"
-printf '@echo off\r\ncd /d "%%~dp0"\r\n"%%~dp0openscada_con.exe" --config="%%~dp0oscada.xml" --messLev=1 --log=10 %%*\r\npause\r\n' \
+printf '@echo off\r\ncd /d "%%~dp0"\r\n"%%~dp0openscada_con.exe" --messLev=1 --log=10 %%*\r\npause\r\n' \
     > "${PKG_DIR}/openscada_debug.bat"
 
 echo "==> Portable bundle ready:"
