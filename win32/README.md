@@ -47,7 +47,7 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~80 MB) 
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
 - `modules/` (`ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
-- Qt5 runtime DLLs, platform/style/imageformats/printsupport plugins, `qt.conf`
+- Qt5 runtime DLLs (including `Qt5Svg.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
 - `oscada.xml` (copied from `win32/oscada_client.xml`), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
 

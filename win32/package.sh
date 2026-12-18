@@ -9,6 +9,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist-win32}"
 PKG_DIR="${PKG_DIR:-${DIST_DIR}/OpenSCADA-Client}"
 STRIP_BINARIES="${STRIP_BINARIES:-1}"
+OVERWRITE_CONFIG="${OVERWRITE_CONFIG:-0}"
 
 if [[ "${MSYSTEM:-}" != "UCRT64" ]]; then
     echo "WARNING: Expected MSYSTEM=UCRT64 (got '${MSYSTEM:-unset}')."
@@ -20,6 +21,11 @@ if [[ ! -f "${DIST_DIR}/bin/openscada.exe" ]] || [[ ! -f "${DIST_DIR}/bin/libosc
 fi
 
 echo "==> Preparing portable bundle directory: ${PKG_DIR}"
+SAVED_CFG=""
+if [[ "${OVERWRITE_CONFIG}" != "1" ]] && [[ -f "${PKG_DIR}/oscada.xml" ]]; then
+    SAVED_CFG="$(mktemp)"
+    cp -f "${PKG_DIR}/oscada.xml" "${SAVED_CFG}"
+fi
 rm -rf "${PKG_DIR}"
 mkdir -p "${PKG_DIR}/modules" "${PKG_DIR}/icons" "${PKG_DIR}/locale"
 
@@ -32,7 +38,12 @@ cp -f "${DIST_DIR}/bin/liboscada.dll" "${PKG_DIR}/"
 cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
 
 echo "==> Copying client configuration, icons, and localizations"
-cp -f "${SCRIPT_DIR}/oscada_client.xml" "${PKG_DIR}/oscada.xml"
+if [[ -n "${SAVED_CFG}" ]]; then
+    mv -f "${SAVED_CFG}" "${PKG_DIR}/oscada.xml"
+    echo "    Preserved existing oscada.xml (set OVERWRITE_CONFIG=1 to reset)"
+else
+    cp -f "${SCRIPT_DIR}/oscada_client.xml" "${PKG_DIR}/oscada.xml"
+fi
 
 if [[ -d "${ROOT_DIR}/data/icons" ]]; then
     cp -f "${ROOT_DIR}/data/icons/"* "${PKG_DIR}/icons/" 2>/dev/null || true
@@ -73,6 +84,9 @@ fi
 if [[ -d "${QT_PLUGINS_DIR}/iconengines" ]]; then
     mkdir -p "${PKG_DIR}/iconengines"
     cp -f "${QT_PLUGINS_DIR}/iconengines/"*.dll "${PKG_DIR}/iconengines/" 2>/dev/null || true
+fi
+if [[ ! -f "${PKG_DIR}/imageformats/qsvg.dll" ]]; then
+    echo "WARNING: qsvg.dll not found — SVG graphics will not render (install mingw-w64-ucrt-x86_64-qt5-svg)." >&2
 fi
 
 # Ensure Qt always loads plugins from the portable bundle, never from MSYS2
