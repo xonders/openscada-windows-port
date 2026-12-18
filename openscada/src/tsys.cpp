@@ -3612,10 +3612,17 @@ void TSYS::cntrCmdProc( XMLNode *opt )
 #if HAVE_LIBINTL_H
 		ctrMkNode("fld",opt,-1,"/gen/env/in_charset",_("Language"),R_R___,"root","root",2,
 		    "tp","str", "help",_("System locale charset."));
+#ifdef _WIN32
+		ctrMkNode("fld",opt,-1,"/gen/env/lang","",RWRWR_,"root","root",4,
+		    "tp","str", "dest","select", "select","/gen/env/langLs",
+		    "help",_("Station interface language (applied after restart).\n"
+			     "Select '<System>' to clear the 'Lang' parameter and follow the Windows user locale."));
+#else
 		ctrMkNode("fld",opt,-1,"/gen/env/lang","",RWRWR_,"root","root",4,
 		    "tp","str", "dest","sel_ed", "sel_list",Mess->langBase().c_str(),
 		    "help",_("Complete locale information with language, country and charset in the view \"en_GB.UTF-8\".\n"
 			     "Set to empty for cleaning the 'Lang' configuration field, so taking language from the environment variables."));
+#endif
 #endif
 		ctrMkNode("fld",opt,-1,"/gen/env/host",_("Host name"),R_R_R_,"root","root",1,"tp","str");
 		ctrMkNode("fld",opt,-1,"/gen/env/CPU",_("CPU"),R_R_R_,"root","root",1,"tp","str");
@@ -3799,8 +3806,57 @@ void TSYS::cntrCmdProc( XMLNode *opt )
     else if(a_path == "/gen/env/in_charset" && ctrChkNode(opt))	opt->setText(Mess->charset());
     else if(a_path == "/gen/env/lang") {
 	if(ctrChkNode(opt,"get",RWRWR_,"root","root",SEC_RD))	opt->setText(Mess->lang());
-	if(ctrChkNode(opt,"set",RWRWR_,"root","root",SEC_WR))	Mess->setLang(opt->text());
+	if(ctrChkNode(opt,"set",RWRWR_,"root","root",SEC_WR)) {
+#ifdef _WIN32
+	    Mess->setLang(opt->text() == "*" ? "" : opt->text());
+#else
+	    Mess->setLang(opt->text());
+#endif
+	}
     }
+#ifdef _WIN32
+    else if(a_path == "/gen/env/langLs" && ctrChkNode(opt)) {
+	const char *sysLang = oscd_win32_detect_lang();
+	string sysLbl = _("<System>");
+	if(sysLang && sysLang[0]) sysLbl += string(" (") + sysLang + ")";
+	opt->childAdd("el")->setAttr("id", "*")->setText(sysLbl);
+
+	vector< pair<string,string> > langs;
+	langs.push_back(pair<string,string>("en_US.UTF-8", "English (en_US.UTF-8)"));
+
+	const char *locDir = oscd_win32_locale_dir(localedir_full);
+	DIR *d = (locDir && locDir[0]) ? opendir(locDir) : NULL;
+	if(d) {
+	    vector<string> codes;
+	    for(dirent *e = NULL; (e=readdir(d)) != NULL; ) {
+		if(e->d_name[0] == '.') continue;
+		string moPath = string(locDir) + "/" + e->d_name + "/LC_MESSAGES/" PACKAGE ".mo";
+		if(access(moPath.c_str(), F_OK) == 0) codes.push_back(e->d_name);
+	    }
+	    closedir(d);
+	    sort(codes.begin(), codes.end());
+	    for(unsigned i = 0; i < codes.size(); ++i) {
+		const string &c = codes[i];
+		string locId, locNm;
+		if(c == "en")      continue;
+		else if(c == "uk") { locId = "uk_UA.UTF-8"; locNm = "Українська (uk_UA.UTF-8)"; }
+		else if(c == "de") { locId = "de_DE.UTF-8"; locNm = "Deutsch (de_DE.UTF-8)"; }
+		else if(c == "pt") { locId = "pt_BR.UTF-8"; locNm = "Português (pt_BR.UTF-8)"; }
+		else if(c == "ru") { locId = "ru_RU.UTF-8"; locNm = "Русский (ru_RU.UTF-8)"; }
+		else               { locId = c + ".UTF-8";  locNm = c + " (" + locId + ")"; }
+		langs.push_back(pair<string,string>(locId, locNm));
+	    }
+	}
+
+	string cur = Mess->lang();
+	bool hasCur = cur.empty();
+	for(unsigned i = 0; i < langs.size(); ++i) {
+	    opt->childAdd("el")->setAttr("id", langs[i].first)->setText(langs[i].second);
+	    if(langs[i].first == cur) hasCur = true;
+	}
+	if(!hasCur) opt->childAdd("el")->setAttr("id", cur)->setText(cur);
+    }
+#endif
     else if(a_path == "/gen/env/host" && ctrChkNode(opt))	opt->setText(host());
     else if(a_path == "/gen/env/CPU" && ctrChkNode(opt))	opt->setText(sysClk()?strMess(_("%dx%0.3gGHz"),nCPU(),1e-3*sysClk()):i2s(nCPU()));
     else if(a_path == "/gen/env/mainCPUs") {

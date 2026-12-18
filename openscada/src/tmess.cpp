@@ -842,12 +842,28 @@ void TMess::setSelDebCats( const string &vl )
 void TMess::setLang( const string &lng )
 {
     //Just cleaning the "Lang" configuration field for taking language from the environment variables
-    if(lng.empty()) { TBDS::genPrmSet(SYS->nodePath()+"Lang","","root",TBDS::OnlyCfg); return; }
+    if(lng.empty()) {
+	TBDS::genPrmSet(SYS->nodePath()+"Lang","","root",TBDS::OnlyCfg);
+#ifdef _WIN32
+	const char *wlang = oscd_win32_detect_lang();
+	if(wlang && wlang[0]) {
+	    setenv("LANG", wlang, 1);
+	    setenv("LANGUAGE", wlang, 1);
+	    setlocale(LC_ALL, "");
+	}
+#endif
+	return;
+    }
 
+#ifdef _WIN32
+    setenv("LANG", lng.c_str(), 1);
+    setenv("LANGUAGE", lng.c_str(), 1);
+#else
     char *prvLng = NULL;
     if((prvLng=getenv("LANGUAGE")) && strlen(prvLng)) setenv("LANGUAGE", lng.c_str(), 1);
     //else setenv("LC_MESSAGES", lng.c_str(), 1);
     else setenv("LANG", lng.c_str(), 1);	//!!!! Can be used further for the miss environments force set
+#endif
     setlocale(LC_ALL, "");
 #if defined(__ANDROID__)
     setlocale(LC_CTYPE, "C.UTF-8");	//For original NDK r13 and Android >= 5
