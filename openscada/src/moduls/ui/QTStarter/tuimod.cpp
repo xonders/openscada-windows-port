@@ -34,6 +34,8 @@
 #include <QVBoxLayout>
 #include <QTimer>
 #ifdef _WIN32
+# include <algorithm>
+# include <functional>
 # include <QThread>
 #endif
 #include <QLocale>
@@ -394,7 +396,13 @@ string TUIMod::sess( const string &proj, int *md )
 {
     if(!QtApp)	return "";
 
+#ifdef _WIN32
+    string uDir = SYS->prjUserDir();
+    if(proj.size() && uDir.size()) oscd_win32_mkdir_p(uDir.c_str());
+    string rezPrj, s_buf, s_file = uDir.size() ? (uDir + "/gui.sess") : (string(oscd_win32_exe_dir()) + "/gui.sess");
+#else
     string rezPrj, s_buf, s_file = oscd_datadir_full "/gui.sess";
+#endif
 
     //Reading the sessions file
     int hd = open(s_file.c_str(), O_RDONLY);
@@ -1343,7 +1351,11 @@ void StartDialog::updatePrjList( bool force, const string &stage )
     }
     else {
 	string wDir = SYS->prjUserDir();
+#ifdef _WIN32
+	if(stage == "sys") wDir = oscd_win32_data_dir("");
+#else
 	if(stage == "sys") wDir = oscd_datadir_full;
+#endif
 
 	DIR *IdDir = wDir.size() ? opendir(wDir.c_str()) : NULL;
 	if(!IdDir) return;
@@ -1388,13 +1400,50 @@ void StartDialog::updatePrjList( bool force, const string &stage )
 	    string opt;
 	    if(scan_rez->d_name == SYS->prjNm()) opt += string(opt.size()?", ":"") + _("CURRENT");
 	    bool isRun = false;
-	    if(access((wDir+"/"+scan_rez->d_name+"/lock").c_str(),F_OK) == 0) {
+	    string lkPath = wDir + "/" + scan_rez->d_name + "/lock";
+	    if(access(lkPath.c_str(),F_OK) == 0) {
+#ifdef _WIN32
+		int lkHd = open(lkPath.c_str(), O_RDONLY);
+		int lpid = 0;
+		if(lkHd >= 0) {
+		    char lbuf[64] = {0};
+		    ssize_t rlen = read(lkHd, lbuf, sizeof(lbuf) - 1);
+		    ::close(lkHd);
+		    if(rlen > 0) sscanf(lbuf, "%d", &lpid);
+		}
+		if(lpid > 0 && oscd_win32_pid_alive(lpid)) {
+		    opt += string(opt.size()?", ":"") + _("RUNNING");
+		    isRun = true;
+		}
+#else
 		opt += string(opt.size()?", ":"") + _("RUNNING");
 		isRun = true;
+#endif
 	    }
 	    //  Get the backups list
 	    string bLs;
-#ifndef _WIN32
+#ifdef _WIN32
+	    {
+		vector<string> bVec;
+		string pref = string(scan_rez->d_name) + "_";
+		const string suff = ".backup";
+		DIR *bDir = opendir(wDir.c_str());
+		if(bDir) {
+		    for(dirent *bEnt = NULL; (bEnt=readdir(bDir)) != NULL; ) {
+			string fn = bEnt->d_name;
+			if(fn.size() > pref.size() + suff.size() &&
+				fn.compare(0, pref.size(), pref) == 0 &&
+				fn.compare(fn.size() - suff.size(), suff.size(), suff) == 0) {
+			    string bId = fn.substr(pref.size(), fn.size() - pref.size() - suff.size());
+			    if(bId != "last") bVec.push_back(bId);
+			}
+		    }
+		    closedir(bDir);
+		}
+		std::sort(bVec.begin(), bVec.end(), std::greater<string>());
+		for(unsigned iB = 0; iB < bVec.size(); ++iB) bLs += bVec[iB] + "\n";
+	    }
+#else
 	    vector<TVariant> prms;
 	    prms.push_back(string(bindir_full "/openscada-proj backupList ") + scan_rez->d_name);
 	    bLs = SYS->objFuncCall("system", prms, "root").getS();
@@ -1411,9 +1460,17 @@ void StartDialog::updatePrjList( bool force, const string &stage )
 	    tit->setData(Qt::UserRole+2, isRun);
 	    tit->setData(Qt::UserRole+3, (int)SYS->sysTm());
 	    QImage ico;
+#ifdef _WIN32
+	    string pIco1 = string(oscd_win32_exe_dir()) + "/icons/" + scan_rez->d_name + ".png";
+	    string pIco2 = wDir + "/" + scan_rez->d_name + "/icons/" + scan_rez->d_name + ".png";
+	    if((access(pIco1.c_str(),F_OK) == 0 && ico.load(pIco1.c_str())) ||
+		    (access(pIco2.c_str(),F_OK) == 0 && ico.load(pIco2.c_str())))
+		tit->setIcon(QPixmap::fromImage(ico));
+#else
 	    if(ico.load((string(oscd_datadir_full "/icons/")+scan_rez->d_name+".png").c_str()) ||
 		    ico.load((wDir+"/"+scan_rez->d_name+"/icons/"+scan_rez->d_name+".png").c_str()))
 		tit->setIcon(QPixmap::fromImage(ico));
+#endif
 	}
 
 #ifndef _WIN32
@@ -1494,8 +1551,30 @@ void StartDialog::projSwitch( const QString& iprj )
     if(SYS->prjNm().size() && QMessageBox::warning(this,_("Switch project"),
 		    QString(_("Do you really want to change the current project \"%1\" to \"%2\"?")).arg(SYS->prjNm().c_str()).arg(prjNm),
 			QMessageBox::Yes|QMessageBox::No,QMessageBox::No) != QMessageBox::Yes)	return;
+#ifdef _WIN32
+    bool isLocked = false;
+    {
+	string sysD = oscd_win32_data_dir("");
+	string lkCheck = SYS->prjUserDir() + "/" + prjNm.toStdString() + "/lock";
+	if(access(lkCheck.c_str(),F_OK) != 0 && sysD.size())
+	    lkCheck = sysD + "/" + prjNm.toStdString() + "/lock";
+	if(access(lkCheck.c_str(),F_OK) == 0) {
+	    int lkHd = open(lkCheck.c_str(), O_RDONLY);
+	    int lpid = 0;
+	    if(lkHd >= 0) {
+		char lbuf[64] = {0};
+		ssize_t rlen = read(lkHd, lbuf, sizeof(lbuf) - 1);
+		::close(lkHd);
+		if(rlen > 0) sscanf(lbuf, "%d", &lpid);
+	    }
+	    isLocked = (lpid > 0 && oscd_win32_pid_alive(lpid));
+	}
+    }
+    if(isLocked &&
+#else
     if((access(((oscd_datadir_full "/")+prjNm.toStdString()+"/lock").c_str(),F_OK) == 0 ||
 	    access((SYS->prjUserDir()+"/"+prjNm.toStdString()+"/lock").c_str(),F_OK) == 0) &&
+#endif
 		QMessageBox::warning(this,SYS->prjNm().size()?_("Switch project"):_("Call project"),
 		    QString(SYS->prjNm().size()?_("Project \"%1\" seems running now! You still want to switch the project?"):
 						_("Project \"%1\" seems running now! You still want to call the project?")).arg(prjNm),
@@ -1507,6 +1586,8 @@ void StartDialog::projSwitch( const QString& iprj )
 
 void StartDialog::prjsLsCtxMenuRequested( const QPoint &pos )
 {
+    if(!prjsLs || !prjsLs->currentItem()) return;
+
     QMenu *menu = new QMenu();	//prjsLs->createStandardContextMenu();
 
     //The BackUp action
@@ -1537,30 +1618,96 @@ void StartDialog::prjsLsCtxMenuRequested( const QPoint &pos )
     if(actRemove && rez == actRemove && QMessageBox::warning(this,_("Remove project"),
 		    QString(_("Do you really want to remove the project \"%1\"?")).arg(prjsLs->currentItem()->data(Qt::UserRole).toString()),
 			QMessageBox::Yes|QMessageBox::No,QMessageBox::No) == QMessageBox::Yes) {
+#ifdef _WIN32
+	string prj = prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString();
+	string uDir = SYS->prjUserDir();
+	if(uDir.size() && oscd_win32_valid_prj_name(prj.c_str())) {
+	    oscd_win32_rmdir_rec((uDir + "/" + prj).c_str());
+	    // Remove associated backup archives
+	    string pref = prj + "_";
+	    const string suff = ".backup";
+	    DIR *bDir = opendir(uDir.c_str());
+	    if(bDir) {
+		for(dirent *bEnt = NULL; (bEnt=readdir(bDir)) != NULL; ) {
+		    string fn = bEnt->d_name;
+		    if(fn.size() > pref.size() + suff.size() &&
+			    fn.compare(0, pref.size(), pref) == 0 &&
+			    fn.compare(fn.size() - suff.size(), suff.size(), suff) == 0)
+			remove((uDir + "/" + fn).c_str());
+		}
+		closedir(bDir);
+	    }
+	}
+#else
 	vector<TVariant> prms;
 	prms.push_back(string(bindir_full "/openscada-proj remove ") +
 	    prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString());
 	SYS->objFuncCall("system", prms, "root").getS();
+#endif
 	updatePrjList(true);
     }
     else if(rez == actBackUp && prjsLs->currentItem()) {
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+#ifdef _WIN32
+	string prj = prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString();
+	string uDir = SYS->prjUserDir();
+	if(uDir.size() && oscd_win32_valid_prj_name(prj.c_str())) {
+	    string bFile = prj + "_" + atm2s(time(NULL), "%Y-%m-%d_%H.%M") + ".backup";
+	    string cmd = "tar.exe -czf \"" + bFile + "\" --exclude=lock --exclude=ARCHIVES \"" + prj + "\"";
+	    oscd_win32_run_hidden(cmd.c_str(), uDir.c_str());
+	    // Enforce backup limit (keep latest 10)
+	    vector<string> bVec;
+	    string pref = prj + "_";
+	    const string suff = ".backup";
+	    DIR *bDir = opendir(uDir.c_str());
+	    if(bDir) {
+		for(dirent *bEnt = NULL; (bEnt=readdir(bDir)) != NULL; ) {
+		    string fn = bEnt->d_name;
+		    if(fn.size() > pref.size() + suff.size() &&
+			    fn.compare(0, pref.size(), pref) == 0 &&
+			    fn.compare(fn.size() - suff.size(), suff.size(), suff) == 0 &&
+			    fn != prj + "_last.backup")
+			bVec.push_back(fn);
+		}
+		closedir(bDir);
+	    }
+	    std::sort(bVec.begin(), bVec.end(), std::greater<string>());
+	    for(unsigned iB = 10; iB < bVec.size(); ++iB)
+		remove((uDir + "/" + bVec[iB]).c_str());
+	}
+#else
 	vector<TVariant> prms;
 	prms.push_back(string(bindir_full "/openscada-proj backup ") +
 	    prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString());
 	prms.push_back(true);
-	QApplication::setOverrideCursor(Qt::WaitCursor);
 	SYS->objFuncCall("system", prms, "root").getS();
+#endif
 	QApplication::restoreOverrideCursor();
 	updatePrjList(true);
     }
     else if(rez && rez->objectName().size()) {
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+#ifdef _WIN32
+	string prj = prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString();
+	string backId = rez->objectName().toStdString();
+	string uDir = SYS->prjUserDir();
+	if(uDir.size() && oscd_win32_valid_prj_name(prj.c_str()) && oscd_win32_valid_prj_name(backId.c_str())) {
+	    string bPath = uDir + "/" + prj + "_" + backId + ".backup";
+	    string prjPath = uDir + "/" + prj;
+	    if(access(bPath.c_str(), F_OK) == 0 && access((prjPath + "/lock").c_str(), F_OK) != 0) {
+		oscd_win32_rmdir_rec(prjPath.c_str());
+		string cmd = "tar.exe -xzf \"" + prj + "_" + backId + ".backup\"";
+		oscd_win32_run_hidden(cmd.c_str(), uDir.c_str());
+	    }
+	}
+#else
 	vector<TVariant> prms;
 	prms.push_back(string(bindir_full "/openscada-proj backupRestore ") +
 	    prjsLs->currentItem()->data(Qt::UserRole).toString().toStdString() + " " +
 	    rez->objectName().toStdString());
 	prms.push_back(true);
-	QApplication::setOverrideCursor(Qt::WaitCursor);
 	SYS->objFuncCall("system", prms, "root").getS();
+#endif
 	QApplication::restoreOverrideCursor();
     }
     menu->deleteLater();
