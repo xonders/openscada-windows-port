@@ -53,6 +53,17 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) 
 
 The folder can be copied to any 64-bit Windows machine without installing MSYS2 or Qt.
 
+## Building the Windows Installer (NSIS)
+From the **MSYS2 UCRT64** shell (after `build.sh`):
+```bash
+./win32/make_installer.sh
+```
+This stages a clean copy of the portable bundle (with the pristine default `oscada.xml`) and compiles a single LZMA-compressed 64-bit installer at `dist-win32/OpenSCADA-0.9.9-beta1-win64-setup.exe` (~24 MB):
+- Installs to `C:\Program Files\OpenSCADA` with Start Menu and Desktop shortcuts and embedded OpenSCADA icon
+- Displays GPLv2 license and auto-selects Ukrainian or English wizard UI
+- On uninstall, removes only program files and keeps user projects in `%USERPROFILE%\.openscada\` untouched
+- Customize version tag via `RELEASE_SUFFIX="" ./win32/make_installer.sh` or `APP_VERSION=0.9.9-beta2 ./win32/make_installer.sh`
+
 ## Running, Projects, & Remote OpenSCADA Stations
 1. **Project Manager mode (default):** launch `openscada.exe` (or `openscada.bat`) without `--config`. **QTStarter** opens the Projects Manager showing projects in `%USERPROFILE%\.openscada\` (override with `--projUserDir=<dir>`):
    - Click **Create/update project** to create a new SQLite-backed project (`oscada.xml` + `St.db`).
