@@ -31,7 +31,7 @@ pacman -Syu --noconfirm
 pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 ```
 
-## Building (Stage 2: Remote Qt Client + BD.SQLite + Projects)
+## Building (Stage 3: Qt Client + BD.SQLite + VCAEngine + ModBus + LogicLev + FSArch)
 From the **MSYS2 UCRT64** shell:
 ```bash
 ./win32/build.sh
@@ -46,7 +46,7 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) 
 - `openscada.exe` (Windows GUI subsystem — launches with no console window)
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
-- `modules/` (`bd_SQLite.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_Vision.dll`)
+- `modules/` (`arh_FSArch.dll`, `bd_SQLite.dll`, `daq_LogicLev.dll`, `daq_ModBus.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_VCAEngine.dll`, `ui_Vision.dll`)
 - Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
 - `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
@@ -72,5 +72,5 @@ This stages a clean copy of the portable bundle (with the pristine default `osca
 2. **Direct custom-config mode:** launch `openscada.exe --config=oscada.xml` to bypass the project list and use a single config file directly.
 3. **Debug console logs:** launch `openscada_debug.bat` (or `openscada_con.exe --help`).
 4. **Remote stations:** inside any project's **QTCfg** -> **Transports** -> **External hosts**, add remote OpenSCADA stations (`Transport = Sockets`, `Address = TCP:<ip>:10005`, user/password) and click **Save** (stored in the project's `St.db` SQLite database).
-5. **Vision:** by default on Windows (`VCAstation = *`), **Vision** prompts to select a remote VCA station and user without requiring a local `VCAEngine`.
+5. **Vision:** by default on Windows (`VCAstation = *`), **Vision** prompts to select either the `<Local>` station (`UI.VCAEngine`) or a remote VCA station and user.
 6. **UI language:** follows the Windows user locale automatically (UTF-8); set `<prm id="Lang">uk_UA.UTF-8</prm>` or `en_US.UTF-8` (or pass `--lang=...`) to override.
