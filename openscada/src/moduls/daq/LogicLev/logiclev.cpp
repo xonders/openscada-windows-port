@@ -18,7 +18,9 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/times.h>
+#ifndef _WIN32
+# include <sys/times.h>
+#endif
 #include <sys/time.h>
 #include <unistd.h>
 #include <signal.h>

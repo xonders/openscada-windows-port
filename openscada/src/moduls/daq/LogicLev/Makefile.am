@@ -8,7 +8,8 @@ daq_LogicLev_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = daq_LogicLev.la
 daq_LogicLev_la_LIBTOOLFLAGS = --tag=disable-static
-daq_LogicLev_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+daq_LogicLev_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+daq_LogicLev_la_LIBADD = $(LIB_MOD)
 endif
 
 daq_LogicLev_la_SOURCES = logiclev.cpp
