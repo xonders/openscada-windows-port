@@ -140,6 +140,7 @@ int oscd_win32_copy_file( const char *src, const char *dst );
 int oscd_win32_copy_dir_rec( const char *src, const char *dst );
 int oscd_win32_rmdir_rec( const char *path );
 int oscd_win32_run_hidden( const char *cmdLine, const char *workDir );
+int oscd_win32_syscall_read( const char *cmd, char **outBuf, size_t *outLen );
 
 // Lightweight Win32 Event wrapper (avoids pulling <windows.h> into public headers)
 void *oscd_win32_event_create( void );

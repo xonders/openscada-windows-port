@@ -23,10 +23,51 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
+#include <vector>
 
 #include "win32_compat.h"
 
 static LONG s_wsaRefCnt = 0;
+
+static std::wstring oscd_utf8_to_wide( const char *s )
+{
+    if(!s || !s[0]) return std::wstring();
+    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, NULL, 0);
+    UINT cp = CP_UTF8;
+    DWORD flags = MB_ERR_INVALID_CHARS;
+    if(len <= 0) {
+	cp = CP_ACP;
+	flags = 0;
+	len = MultiByteToWideChar(cp, flags, s, -1, NULL, 0);
+    }
+    if(len <= 1) return std::wstring();
+    std::wstring res((size_t)(len - 1), L'\0');
+    MultiByteToWideChar(cp, flags, s, -1, &res[0], len);
+    return res;
+}
+
+static void oscd_append_win32_arg_w( std::wstring &dst, const std::wstring &arg )
+{
+    dst.push_back(L'"');
+    size_t backslashes = 0;
+    for(size_t i = 0; i < arg.size(); ++i) {
+	wchar_t c = arg[i];
+	if(c == L'\\') {
+	    ++backslashes;
+	} else if(c == L'"') {
+	    dst.append(backslashes * 2 + 1, L'\\');
+	    dst.push_back(L'"');
+	    backslashes = 0;
+	} else {
+	    dst.append(backslashes, L'\\');
+	    backslashes = 0;
+	    dst.push_back(c);
+	}
+    }
+    dst.append(backslashes * 2, L'\\');
+    dst.push_back(L'"');
+}
 
 extern "C" {
 
@@ -580,6 +621,125 @@ int oscd_win32_run_hidden( const char *cmdLine, const char *workDir )
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return (int)exitCode;
+}
+
+int oscd_win32_syscall_read( const char *cmd, char **outBuf, size_t *outLen )
+{
+    if(!cmd || !outBuf || !outLen) return -1;
+    *outBuf = NULL;
+    *outLen = 0;
+
+    // Prefer bundled busybox-w32 (POSIX sh + UTF-8 applets); fall back to cmd.exe
+    char bbPath[MAX_PATH * 4];
+    const char *exeDir = oscd_win32_exe_dir();
+    snprintf(bbPath, sizeof(bbPath), "%s/busybox.exe", exeDir ? exeDir : ".");
+    bool useBusyBox = oscd_win32_path_exists(bbPath, false);
+
+    std::wstring wApp;
+    std::wstring cmdLine;
+    std::wstring wCmd = oscd_utf8_to_wide(cmd);
+    if(useBusyBox) {
+	wApp = oscd_utf8_to_wide(bbPath);
+	for(size_t i = 0; i < wApp.size(); ++i)
+	    if(wApp[i] == L'/') wApp[i] = L'\\';
+	oscd_append_win32_arg_w(cmdLine, wApp);
+	cmdLine += L" sh -c ";
+	oscd_append_win32_arg_w(cmdLine, wCmd);
+    } else {
+	wchar_t comspec[MAX_PATH] = {0};
+	DWORD n = GetEnvironmentVariableW(L"COMSPEC", comspec, MAX_PATH);
+	std::wstring wComspec = (n > 0 && n < MAX_PATH) ? std::wstring(comspec) : std::wstring(L"cmd.exe");
+	oscd_append_win32_arg_w(cmdLine, wComspec);
+	cmdLine += L" /c ";
+	cmdLine += wCmd;
+    }
+
+    SECURITY_ATTRIBUTES sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+
+    HANDLE hRead = NULL, hWrite = NULL;
+    if(!CreatePipe(&hRead, &hWrite, &sa, 0)) return -1;
+    SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
+
+    HANDLE hNulIn = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+	&sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE hErr = GetStdHandle(STD_ERROR_HANDLE);
+    HANDLE hNulErr = INVALID_HANDLE_VALUE;
+    if(!hErr || hErr == INVALID_HANDLE_VALUE) {
+	hNulErr = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+	    &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	hErr = hNulErr;
+    }
+
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    memset(&pi, 0, sizeof(pi));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    si.hStdInput = (hNulIn != INVALID_HANDLE_VALUE) ? hNulIn : NULL;
+    si.hStdOutput = hWrite;
+    si.hStdError = (hErr != INVALID_HANDLE_VALUE) ? hErr : NULL;
+
+    std::vector<wchar_t> cmdVec(cmdLine.begin(), cmdLine.end());
+    cmdVec.push_back(L'\0');
+
+    BOOL ok = CreateProcessW(useBusyBox ? wApp.c_str() : NULL, &cmdVec[0],
+	NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+
+    // Close child-side handles immediately so ReadFile terminates when child exits
+    CloseHandle(hWrite);
+    if(hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
+    if(hNulErr != INVALID_HANDLE_VALUE) CloseHandle(hNulErr);
+
+    if(!ok) {
+	CloseHandle(hRead);
+	return -1;
+    }
+
+    size_t cap = 8192;
+    size_t len = 0;
+    char *buf = (char *)malloc(cap + 1);
+    if(!buf) {
+	CloseHandle(hRead);
+	WaitForSingleObject(pi.hProcess, INFINITE);
+	CloseHandle(pi.hThread);
+	CloseHandle(pi.hProcess);
+	return -1;
+    }
+
+    char chunk[8192];
+    DWORD got = 0;
+    bool memErr = false;
+    while(ReadFile(hRead, chunk, sizeof(chunk), &got, NULL) && got > 0) {
+	if(len + got > cap) {
+	    size_t newCap = cap * 2;
+	    while(newCap < len + got) newCap *= 2;
+	    char *nbuf = (char *)realloc(buf, newCap + 1);
+	    if(!nbuf) { memErr = true; break; }
+	    buf = nbuf;
+	    cap = newCap;
+	}
+	memcpy(buf + len, chunk, got);
+	len += got;
+    }
+
+    CloseHandle(hRead);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+
+    if(memErr) {
+	free(buf);
+	return -1;
+    }
+    buf[len] = '\0';
+    *outBuf = buf;
+    *outLen = len;
+    return 0;
 }
 
 const char *oscd_win32_detect_lang( void )
