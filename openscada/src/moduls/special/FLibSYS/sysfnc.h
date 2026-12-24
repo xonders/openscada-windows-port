@@ -58,15 +58,25 @@ class sysCall : public TFunction
 	    "as well as getting the access to the huge volume of system data by means of them."); }
 
 	void calc( TValFunc *val ) {
+	    string rez;
+#ifdef _WIN32
+	    char *outBuf = NULL;
+	    size_t outLen = 0;
+	    if(oscd_win32_syscall_read(val->getS(1).c_str(), &outBuf, &outLen) != 0) return;
+	    if(outBuf) {
+		rez.assign(outBuf, outLen);
+		free(outBuf);
+	    }
+#else
 	    FILE *fp = popen(val->getS(1).c_str(), "r");
 	    if(!fp) return;
 
 	    char buf[prmStrBuf_SZ];
-	    string rez;
 	    for(int r_cnt = 0; (r_cnt=fread(buf,1,sizeof(buf),fp)); )
 		rez.append(buf,r_cnt);
 
 	    pclose(fp);
+#endif
 	    val->setS(0, rez);
 	}
 };

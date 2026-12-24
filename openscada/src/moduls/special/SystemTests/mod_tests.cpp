@@ -20,7 +20,9 @@
 
 #include <string>
 
-#include <sys/times.h>
+#ifndef _WIN32
+# include <sys/times.h>
+#endif
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <math.h>

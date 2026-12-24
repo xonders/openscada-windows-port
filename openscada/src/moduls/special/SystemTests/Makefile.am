@@ -1,7 +1,8 @@
 EXTRA_DIST = *.h po/*
 
 oscd_modul_LTLIBRARIES = spec_SystemTests.la
-spec_SystemTests_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+spec_SystemTests_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+spec_SystemTests_la_LIBADD = $(LIB_MOD)
 spec_SystemTests_la_SOURCES = mod_tests.cpp
 spec_SystemTests_la_LIBTOOLFLAGS = --tag=disable-static
 

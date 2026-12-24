@@ -53,7 +53,11 @@ class TestMess : public TFunction
 		SYS->archive().at().messGet(time(NULL)-2*val->getI(3),time(NULL),buf_rec,val->getS(2),TMess::Debug,n_arhtor);
 		mod->mess(id(),_("%d new messages present."),buf_rec.size());
 		for(unsigned i_rec = 0; i_rec < buf_rec.size(); i_rec++) {
+#ifdef _WIN32
+		    ctime_s(c_tm, sizeof(c_tm), &buf_rec[i_rec].time);
+#else
 		    ctime_r(&buf_rec[i_rec].time, c_tm);
+#endif
 		    mod->mess(id(),"'%s' : '%s' : '%s'",TSYS::strParse(c_tm,0,"\n").c_str(),
 			buf_rec[i_rec].categ.c_str(),buf_rec[i_rec].mess.c_str());
 		}

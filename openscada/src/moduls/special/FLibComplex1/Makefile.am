@@ -8,7 +8,8 @@ spec_FLibComplex1_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = spec_FLibComplex1.la
 spec_FLibComplex1_la_LIBTOOLFLAGS = --tag=disable-static
-spec_FLibComplex1_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+spec_FLibComplex1_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+spec_FLibComplex1_la_LIBADD = $(LIB_MOD)
 endif
 
 spec_FLibComplex1_la_SOURCES = statfunc.cpp
