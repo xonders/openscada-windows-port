@@ -7,6 +7,7 @@ autoconf
 automake
 libtool
 make
+bison
 gettext-devel
 
 # MinGW-w64 UCRT64 toolchain
