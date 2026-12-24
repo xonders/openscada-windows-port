@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Out-of-tree build script for OpenSCADA Windows (MSYS2 UCRT64)
-# Stage 3 scope: Core + Sockets + SelfSystem + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch
+# Stage 3 scope: Core + Sockets + SelfSystem + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch + Special
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -31,7 +31,7 @@ mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
 
 if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
-    echo "==> Configuring OpenSCADA (Stage 3: Qt Client + BD.SQLite + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch)"
+    echo "==> Configuring OpenSCADA (Stage 3: Qt Client + BD.SQLite + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch + Special)"
     "${SRC_DIR}/configure" \
         --build=x86_64-w64-mingw32 \
         --host=x86_64-w64-mingw32 \
@@ -46,6 +46,10 @@ if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
         --enable-ModBus \
         --enable-LogicLev \
         --enable-VCAEngine \
+        --enable-FLibSYS \
+        --enable-FLibMath \
+        --enable-FLibComplex1 \
+        --enable-SystemTests \
         --enable-Sockets=incl \
         --enable-SelfSystem=incl \
         --with-qt5=yes \

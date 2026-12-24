@@ -19,6 +19,7 @@ openscada/autom4te.cache/
 *.la
 *.dll
 *.exe
+!win32/busybox.exe
 *.a.tmp
 .deps/
 .libs/

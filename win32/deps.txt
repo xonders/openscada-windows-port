@@ -22,6 +22,10 @@ mingw-w64-ucrt-x86_64-gettext-runtime
 mingw-w64-ucrt-x86_64-dlfcn
 mingw-w64-ucrt-x86_64-sqlite3
 
+# Crypto & FFT libraries (FLibSYS, Vision)
+mingw-w64-ucrt-x86_64-openssl
+mingw-w64-ucrt-x86_64-fftw
+
 # Qt5 UI (QTStarter, QTCfg, Vision + SVG graphics plugin)
 mingw-w64-ucrt-x86_64-qt5-base
 mingw-w64-ucrt-x86_64-qt5-svg

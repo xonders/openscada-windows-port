@@ -36,6 +36,9 @@ if [[ -f "${DIST_DIR}/bin/openscada_con.exe" ]]; then
 fi
 cp -f "${DIST_DIR}/bin/liboscada.dll" "${PKG_DIR}/"
 cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
+if [[ -f "${SCRIPT_DIR}/busybox.exe" ]]; then
+    cp -f "${SCRIPT_DIR}/busybox.exe" "${PKG_DIR}/busybox.exe"
+fi
 
 echo "==> Copying client configuration, project template, icons, and localizations"
 if [[ -n "${SAVED_CFG}" ]]; then
