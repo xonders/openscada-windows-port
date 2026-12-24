@@ -8,7 +8,8 @@ daq_ModBus_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = daq_ModBus.la
 daq_ModBus_la_LIBTOOLFLAGS = --tag=disable-static
-daq_ModBus_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+daq_ModBus_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+daq_ModBus_la_LIBADD = $(LIB_MOD)
 endif
 
 daq_ModBus_la_SOURCES = moduls.cpp modbus_daq.cpp modbus_prt.cpp

@@ -22,9 +22,11 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
-#include <termios.h>
+#ifndef _WIN32
+# include <termios.h>
+# include <sys/ioctl.h>
+#endif
 #include <unistd.h>
-#include <sys/ioctl.h>
 #include <string.h>
 #include <stdint.h>
 
