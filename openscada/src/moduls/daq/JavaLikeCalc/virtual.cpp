@@ -20,7 +20,9 @@
 
 #include <signal.h>
 #include <sys/time.h>
-#include <sys/times.h>
+#ifndef _WIN32
+# include <sys/times.h>
+#endif
 
 #include <tsys.h>
 #include <tmess.h>
