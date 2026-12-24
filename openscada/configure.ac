@@ -308,7 +308,12 @@ AX_MOD_DAQ_EN(FT3, [enable compilation module DAQ.FT3], enable)
 AX_MOD_DAQ_EN(GPIO, [enable compilation module DAQ.GPIO], enable)
 
 # Archive modules
-AX_MOD_Archive_EN(FSArch, [disable or enable[=incl] compilation module Archive.FSArch], disable, incl)
+AX_MOD_Archive_EN(FSArch, [disable or enable[=incl] compilation module Archive.FSArch], disable, incl, [
+    if test "x$os_win32" = "xyes"; then
+	FSArch_LIBS="-lz"
+	AC_SUBST(FSArch_LIBS)
+    fi
+])
 AX_MOD_Archive_EN(DBArch, [disable or enable[=incl] compilation module Archive.DBArch], disable, incl)
 
 # Transport modules

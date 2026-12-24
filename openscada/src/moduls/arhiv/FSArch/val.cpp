@@ -121,7 +121,11 @@ void ModVArch::start( )
     if(!startStat()) {
 	//Open/create the archive directory
 	DIR *IdDir = opendir(addr().c_str());
+#ifdef _WIN32
+	if(IdDir == NULL && oscd_win32_mkdir_p(addr().c_str()))
+#else
 	if(IdDir == NULL && mkdir(addr().c_str(),SYS->permCrtFiles(true)))
+#endif
 	    throw err_sys(_("Cannot create the archive directory '%s'."), addr().c_str());
 	if(IdDir) closedir(IdDir);
 
@@ -330,11 +334,16 @@ void ModVArch::checkArchivator( bool now, bool toLimits )
 
 	// Find archive files for no present archives and create it.
 	struct stat file_stat;
+#ifndef _WIN32
 	dirent	*scan_rez = NULL,
 		*scan_dirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
 
 	// Scan opened directory
 	while(readdir_r(IdDir,scan_dirent,&scan_rez) == 0 && scan_rez) {
+#else
+	// Scan opened directory
+	for(dirent *scan_rez = NULL; (scan_rez=readdir(IdDir)) != NULL; ) {
+#endif
 	    if(strcmp(scan_rez->d_name,"..") == 0 || strcmp(scan_rez->d_name,".") == 0 || strcmp(scan_rez->d_name,"info.db") == 0) continue;
 
 	    string	ArhNm;
@@ -375,7 +384,9 @@ void ModVArch::checkArchivator( bool now, bool toLimits )
 	    if(iel != archEl.end()) ((ModVArchEl *)iel->second)->fileAdd(NameArhFile);
 	}
 
+#ifndef _WIN32
 	free(scan_dirent);
+#endif
 	closedir(IdDir);
 	now = true;
 
@@ -770,11 +781,16 @@ void ModVArchEl::checkArchivator( bool now, bool cpctLim )
 
 	//Scan directory for find new files and deleted files
 	struct stat file_stat;
+#ifndef _WIN32
 	dirent	*scan_rez = NULL,
 		*scan_dirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
 
 	// Check to allow files
 	while(readdir_r(IdDir,scan_dirent,&scan_rez) == 0 && scan_rez) {
+#else
+	// Check to allow files
+	for(dirent *scan_rez = NULL; (scan_rez=readdir(IdDir)) != NULL; ) {
+#endif
 	    if(strcmp(scan_rez->d_name,"..") == 0 || strcmp(scan_rez->d_name,".") == 0)	continue;
 
 	    string ArhNm;
@@ -786,7 +802,9 @@ void ModVArchEl::checkArchivator( bool now, bool cpctLim )
 	    fileAdd(NameArhFile);
 	}
 
+#ifndef _WIN32
 	free(scan_dirent);
+#endif
 	closedir(IdDir);
     }
     if(now) mChecked = true;
@@ -2045,11 +2063,16 @@ void VFileArch::repairFile( int hd )
 
 	// Check to directory for errors present and accessible to write
 	struct stat dStat;
-	stat(errsDir.c_str(), &dStat);
-	if((dStat.st_mode&S_IFMT) == S_IFDIR && access(errsDir.c_str(),F_OK|W_OK|X_OK) == 0) {
+#ifdef _WIN32
+	if(stat(errsDir.c_str(), &dStat) == 0 && (dStat.st_mode&S_IFMT) == S_IFDIR && access(errsDir.c_str(),F_OK|W_OK) == 0) {
+#else
+	if(stat(errsDir.c_str(), &dStat) == 0 && (dStat.st_mode&S_IFMT) == S_IFDIR && access(errsDir.c_str(),F_OK|W_OK|X_OK) == 0) {
+#endif
 	    //  Copy the error file for observing next
 	    char cpBuf[4096];
-	    int ehd = open((errsDir+name().substr(name().rfind("/"))).c_str(), O_WRONLY|O_CREAT|O_TRUNC, SYS->permCrtFiles());
+	    size_t fSep = name().find_last_of("/\\");
+	    string baseNm = (fSep != string::npos) ? name().substr(fSep + 1) : name();
+	    int ehd = open((errsDir + "/" + baseNm).c_str(), O_WRONLY|O_CREAT|O_TRUNC, SYS->permCrtFiles());
 	    if(ehd < 0) owner().archivator().mess_sys(TMess::Error, _("Error openning/creating an archive file for the copy here: %s"), strerror(errno));
 	    else {
 		lseek(hd, 0, SEEK_SET);

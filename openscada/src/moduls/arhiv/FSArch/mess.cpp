@@ -105,7 +105,11 @@ void ModMArch::start( )
     if(!startStat()) {
 	//Open/create the archive directory
 	DIR *IdDir = opendir(addr().c_str());
+#ifdef _WIN32
+	if(IdDir == NULL && oscd_win32_mkdir_p(addr().c_str()))
+#else
 	if(IdDir == NULL && mkdir(addr().c_str(),SYS->permCrtFiles(true)))
+#endif
 	    throw err_sys(_("Cannot create the archive directory '%s'."), addr().c_str());
 	if(IdDir) closedir(IdDir);
 
@@ -305,10 +309,14 @@ void ModMArch::checkArchivator( bool now )
 	res.release();
 
 	struct stat file_stat;
+#ifndef _WIN32
 	dirent	*scan_rez = NULL,
 		*scan_dirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
 
 	while(readdir_r(IdDir,scan_dirent,&scan_rez) == 0 && scan_rez) {
+#else
+	for(dirent *scan_rez = NULL; (scan_rez=readdir(IdDir)) != NULL; ) {
+#endif
 	    if(strcmp(scan_rez->d_name,"..") == 0 || strcmp(scan_rez->d_name,".") == 0 || strcmp(scan_rez->d_name,"info.db") == 0) continue;
 	    string NameArhFile = addr() + "/" + scan_rez->d_name;
 
@@ -353,7 +361,9 @@ void ModMArch::checkArchivator( bool now )
 	    }
 	}
 
+#ifndef _WIN32
 	free(scan_dirent);
+#endif
 	closedir(IdDir);
 
 	//Check for archives deletion
@@ -646,7 +656,9 @@ void MFileArch::attach( const string &iname, bool full )
 		if(rsz > 0 && rsz < bufSz) {
 		    buf[rsz] = 0;
 		    char bChars[100];
-		    if(sscanf(buf,"%lx %lx %99s %hhd",&mBeg,&mEnd,bChars,&mXML) == 4) { mChars = bChars; infoOK = true; }
+		    long long tBeg = 0, tEnd = 0;
+		    int tXML = 0;
+		    if(sscanf(buf,"%llx %llx %99s %d",&tBeg,&tEnd,bChars,&tXML) == 4) { mBeg = tBeg; mEnd = tEnd; mChars = bChars; mXML = tXML; infoOK = true; }
 		}
 		if(close(hd) != 0)
 		    mess_warning(owner().nodePath().c_str(), _("Closing the file %d error '%s (%d)'!"), hd, strerror(errno), errno);
@@ -657,8 +669,8 @@ void MFileArch::attach( const string &iname, bool full )
 		TConfig cEl(&mod->packFE());
 		cEl.cfg("FILE").setS(name());
 		if(TBDS::dataGet((owner().infoTbl.size()?owner().infoTbl:mod->filesDB()),mod->nodePath()+"Pack/",cEl,TBDS::NoException)) {
-		    mBeg = strtol(cEl.cfg("BEGIN").getS().c_str(),NULL,16);
-		    mEnd = strtol(cEl.cfg("END").getS().c_str(),NULL,16);
+		    mBeg = strtoll(cEl.cfg("BEGIN").getS().c_str(),NULL,16);
+		    mEnd = strtoll(cEl.cfg("END").getS().c_str(),NULL,16);
 		    mChars = cEl.cfg("PRM1").getS();
 		    mXML = s2i(cEl.cfg("PRM2").getS());
 		    infoOK = true;
@@ -687,9 +699,12 @@ void MFileArch::attach( const string &iname, bool full )
 	//Check to plain text archive
 	if(fgets(buf,bufSz,f) == NULL)
 	    throw owner().err_sys(_("Error header of the file '%s'!"), name().c_str());
-	string s_tmpl = MOD_ID "%*s %99s %x %x";
-	if(sscanf(buf,s_tmpl.c_str(),s_char,&mBeg,&mEnd) == 3) {
+	unsigned long long tBeg = 0, tEnd = 0;
+	string s_tmpl = MOD_ID "%*s %99s %llx %llx";
+	if(sscanf(buf,s_tmpl.c_str(),s_char,&tBeg,&tEnd) == 3) {
 	    // Attach plain text archive file
+	    mBeg = tBeg;
+	    mEnd = tEnd;
 	    mChars = s_char;
 	    mXML = false;
 	    mLoad = true;
@@ -1129,7 +1144,7 @@ void MFileArch::check( bool free )
 	}
 	else if((hd=open((name()+".info").c_str(),O_WRONLY|O_CREAT|O_TRUNC,SYS->permCrtFiles())) > 0) {
 	    // Write info to info file
-	    string si = TSYS::strMess("%lx %lx %s %d",begin(),end(),charset().c_str(),xmlM());
+	    string si = TSYS::strMess("%llx %llx %s %d",(long long)begin(),(long long)end(),charset().c_str(),(int)xmlM());
 	    if(write(hd,si.data(),si.size()) != (int)si.size())
 		mod->mess_sys(TMess::Error, _("Error writing to '%s'!"), (name()+".info").c_str());
 	    if(close(hd) != 0)

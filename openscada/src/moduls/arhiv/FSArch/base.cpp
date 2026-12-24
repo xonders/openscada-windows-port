@@ -19,7 +19,13 @@
  ***************************************************************************/
 
 #include <sys/stat.h>
-#include <sys/wait.h>
+#ifndef _WIN32
+# include <sys/wait.h>
+#else
+# include <errno.h>
+# include <stdio.h>
+# include <zlib.h>
+#endif
 #include <signal.h>
 #include <string.h>
 #include <string>
@@ -99,6 +105,34 @@ string ModArch::packArch( const string &anm, bool replace )
 {
     string rez_nm = anm + ".gz";
 
+#ifdef _WIN32
+    FILE *in = fopen(anm.c_str(), "rb");
+    if(!in) throw TError(nodePath().c_str(), _("Error compressing for '%s': %d!"), anm.c_str(), errno);
+
+    gzFile out = gzopen(rez_nm.c_str(), "wb");
+    if(!out) {
+	fclose(in);
+	remove(rez_nm.c_str());
+	throw TError(nodePath().c_str(), _("Error compressing for '%s': %d!"), anm.c_str(), errno);
+    }
+
+    char buf[65536];
+    bool ok = true;
+    size_t rlen;
+    while((rlen = fread(buf, 1, sizeof(buf), in)) > 0) {
+	if(gzwrite(out, buf, (unsigned int)rlen) != (int)rlen) { ok = false; break; }
+    }
+    if(ferror(in)) ok = false;
+
+    if(fclose(in) != 0) ok = false;
+    if(gzclose(out) != Z_OK) ok = false;
+
+    if(!ok) {
+	remove(rez_nm.c_str());
+	throw TError(nodePath().c_str(), _("Error compressing for '%s': %d!"), anm.c_str(), -1);
+    }
+    if(replace) remove(anm.c_str());
+#else
     //sighandler_t prevs = signal(SIGCHLD,SIG_DFL);
     int sysres = system((string("gzip -c \"")+anm+"\" > \""+rez_nm+"\"").c_str());
     //signal(SIGCHLD,prevs);
@@ -108,6 +142,7 @@ string ModArch::packArch( const string &anm, bool replace )
 	throw TError(nodePath().c_str(), _("Error compressing for '%s': %d!"), anm.c_str(), WEXITSTATUS(sysres));
     }
     if(replace) remove(anm.c_str());
+#endif
 
     return rez_nm;
 }
@@ -116,6 +151,44 @@ string ModArch::unPackArch( const string &anm, bool replace, bool removeOrigAtEr
 {
     string rez_nm = anm.substr(0, anm.size()-3);
 
+#ifdef _WIN32
+    gzFile in = gzopen(anm.c_str(), "rb");
+    if(!in) {
+	if(removeOrigAtErr) remove(anm.c_str());
+	throw TError(nodePath().c_str(), _("Error decompressing for '%s': %d!"), anm.c_str(), errno);
+    }
+    if(gzdirect(in)) {
+	gzclose(in);
+	if(removeOrigAtErr) remove(anm.c_str());
+	throw TError(nodePath().c_str(), _("Error decompressing for '%s': %d!"), anm.c_str(), -1);
+    }
+
+    FILE *out = fopen(rez_nm.c_str(), "wb");
+    if(!out) {
+	gzclose(in);
+	remove(rez_nm.c_str());
+	if(removeOrigAtErr) remove(anm.c_str());
+	throw TError(nodePath().c_str(), _("Error decompressing for '%s': %d!"), anm.c_str(), errno);
+    }
+
+    char buf[65536];
+    bool ok = true;
+    int rlen;
+    while((rlen = gzread(in, buf, sizeof(buf))) > 0) {
+	if(fwrite(buf, 1, (size_t)rlen, out) != (size_t)rlen) { ok = false; break; }
+    }
+    if(rlen < 0) ok = false;
+
+    if(gzclose(in) != Z_OK) ok = false;
+    if(fclose(out) != 0) ok = false;
+
+    if(!ok) {
+	remove(rez_nm.c_str());
+	if(removeOrigAtErr) remove(anm.c_str());
+	throw TError(nodePath().c_str(), _("Error decompressing for '%s': %d!"), anm.c_str(), -1);
+    }
+    if(replace) remove(anm.c_str());
+#else
     //sighandler_t prevs = signal(SIGCHLD,SIG_DFL);
     int sysres = system((string("gzip -cd \"")+anm+"\" > \""+rez_nm+"\"").c_str());
     //signal(SIGCHLD,prevs);
@@ -126,6 +199,7 @@ string ModArch::unPackArch( const string &anm, bool replace, bool removeOrigAtEr
 	throw TError(nodePath().c_str(), _("Error decompressing for '%s': %d!"), anm.c_str(), WEXITSTATUS(sysres));
     }
     if(replace) remove(anm.c_str());
+#endif
 
     return rez_nm;
 }
