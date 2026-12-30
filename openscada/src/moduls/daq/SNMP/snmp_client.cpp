@@ -18,11 +18,16 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#ifndef _WIN32
 #include <sys/times.h>
+#endif
 #include <sys/time.h>
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
+#ifdef _WIN32
+#include <sys/stat.h>
+#endif
 
 #include <net-snmp/net-snmp-config.h>
 #include <net-snmp/net-snmp-includes.h>
@@ -82,6 +87,16 @@ TTpContr::TTpContr( string name ) : TTypeDAQ(MOD_ID)
     modInfoMainSet(MOD_NAME, MOD_TYPE, MOD_VER, AUTHORS, DESCRIPTION, LICENSE, name);
 
     //Once init of Net-SNMP
+#ifdef _WIN32
+    netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_PERSIST_STATE, 1);
+    const char *envMibs = getenv("MIBDIRS");
+    if(!envMibs || !*envMibs) {
+	string mibDir = string(oscd_win32_exe_dir()) + "/mibs";
+	struct stat st;
+	if(stat(mibDir.c_str(), &st) == 0 && (st.st_mode & S_IFDIR))
+	    netsnmp_set_mib_directory(mibDir.c_str());
+    }
+#endif
     init_snmp("OpenSCADA SNMP client");
 }
 
@@ -202,8 +217,12 @@ struct snmp_session *TMdContr::getSess( )
 	    else
 #endif
 	    {
+#ifndef NETSNMP_DISABLE_DES
 		session.securityPrivProto = usmDESPrivProtocol;
 		session.securityPrivProtoLen = sizeof(usmDESPrivProtocol)/sizeof(oid);
+#else
+		throw TError(nodePath(), _("DES privacy protocol is not supported by this Net-SNMP/OpenSSL build; use AES."));
+#endif
 	    }
 	    session.securityPrivKeyLen = USM_PRIV_KU_LEN;
 
@@ -365,7 +384,11 @@ void TMdContr::cntrCmdProc( XMLNode *opt )
 	    }
 	    if(secLev() == "authPriv") {
 #ifdef USM_PRIV_PROTO_AES_LEN
+# ifdef NETSNMP_DISABLE_DES
+		const char *prtLs = "AES";
+# else
 		const char *prtLs = "DES;AES";
+# endif
 #else
 		const char *prtLs = "DES";
 #endif
@@ -548,7 +571,7 @@ void TMdPrm::upVal( void *ss, bool onlyInit )
 			}
 			if(tp >= 0)
 			    elem().fldAdd(new TFld(soid.c_str(),tbuf,tp,flg,"","",
-				selIds.c_str(),selLabs.c_str(),(i2s(var->type)+"\n"+(subtree->hint?subtree->hint:"")).c_str()));
+				selIds.c_str(),selLabs.c_str(),(i2s(var->type)+"\n"+((subtree && subtree->hint)?subtree->hint:"")).c_str()));
 		    }
 		    // Set value
 		    if(!onlyInit) {
