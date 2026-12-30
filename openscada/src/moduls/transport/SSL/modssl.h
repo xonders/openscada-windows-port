@@ -21,6 +21,17 @@
 #ifndef MODSSL_H
 #define MODSSL_H
 
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <winsock2.h>
+# include <ws2tcpip.h>
+#endif
+
 #include <pthread.h>
 #include "openssl/bio.h"
 #include "openssl/ssl.h"
@@ -36,10 +47,12 @@
 #define S_NM_SOCKET	"SOCKET"
 
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
 struct CRYPTO_dynlock_value
 {
     pthread_mutex_t mutex;
 };
+#endif
 
 using namespace OSCADA;
 
@@ -276,6 +289,7 @@ class TTransSock: public TTypeTransport
 
 	void cntrCmdProc( XMLNode *opt );	//Control interface command process
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
 	static unsigned long id_function( );
 	static void locking_function( int mode, int n, const char * file, int line );
 	static struct CRYPTO_dynlock_value *dyn_create_function( const char *file, int line );
@@ -284,6 +298,7 @@ class TTransSock: public TTypeTransport
 
 	//Attributes
 	pthread_mutex_t *bufRes;
+#endif
 };
 
 extern TTransSock *mod;

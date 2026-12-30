@@ -23,11 +23,23 @@
 #include <fcntl.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#include <sys/socket.h>
-#include <sys/ioctl.h>
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <netinet/tcp.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <winsock2.h>
+# include <ws2tcpip.h>
+# include <windows.h>
+#else
+# include <sys/socket.h>
+# include <sys/ioctl.h>
+# include <arpa/inet.h>
+# include <netdb.h>
+# include <netinet/tcp.h>
+#endif
 #include <openssl/rand.h>
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
 # include <openssl/md5.h>
@@ -38,6 +50,91 @@
 #include <tprotocols.h>
 #include <tmodule.h>
 #include "modssl.h"
+
+#ifdef _WIN32
+static inline int sslSockLastErr( ) { return WSAGetLastError(); }
+
+static inline std::string sslSockErrStr( int err )
+{
+    char buf[256] = {0};
+    DWORD len = FormatMessageA(
+	FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+	NULL, (DWORD)err, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+	buf, sizeof(buf) - 1, NULL);
+    while(len > 0 && (buf[len - 1] == '\r' || buf[len - 1] == '\n' || buf[len - 1] == ' '))
+	buf[--len] = 0;
+    return len ? std::string(buf) : std::string("WSA error");
+}
+
+static inline bool sslSockIsAgain( int err )      { return err == WSAEWOULDBLOCK; }
+static inline bool sslSockIsInProgress( int err ) { return err == WSAEWOULDBLOCK || err == WSAEINPROGRESS; }
+static inline bool sslSockIsIntr( int err )       { return err == WSAEINTR; }
+
+static inline int sslSockSetNonBlock( int fd, bool nb )
+{
+    u_long mode = nb ? 1 : 0;
+    return ioctlsocket((SOCKET)fd, FIONBIO, &mode);
+}
+
+static inline int sslSockClose( int fd )
+{
+    return closesocket((SOCKET)fd);
+}
+
+static inline socklen_t sslSockAddrLen( const sockaddr_storage &ss )
+{
+    return (((const sockaddr*)&ss)->sa_family == AF_INET6)
+	? (socklen_t)sizeof(sockaddr_in6)
+	: (socklen_t)sizeof(sockaddr_in);
+}
+
+// Interruptible non-blocking connect wait (checks both writefds and exceptfds per Winsock2 rules)
+static inline int sslSockConnectWait( int fd, int timeoutMs, int &outErr )
+{
+    int remMs = timeoutMs;
+    outErr = 0;
+    while(remMs > 0) {
+	if(OSCADA::TSYS::taskEndRun() || (OSCADA::SYS && OSCADA::SYS->stopSignal())) {
+	    outErr = WSAEINTR;
+	    return -1;
+	}
+	int slice = (remMs > 200) ? 200 : remMs;
+	struct timeval tv;
+	tv.tv_sec = slice / 1000;
+	tv.tv_usec = (slice % 1000) * 1000;
+	fd_set wfds, efds;
+	FD_ZERO(&wfds); FD_SET((SOCKET)fd, &wfds);
+	FD_ZERO(&efds); FD_SET((SOCKET)fd, &efds);
+	int kz = select(0, NULL, &wfds, &efds, &tv);
+	if(kz < 0) {
+	    outErr = WSAGetLastError();
+	    return -1;
+	}
+	if(kz > 0) {
+	    int soErr = 0;
+	    socklen_t slen = sizeof(soErr);
+	    if(getsockopt((SOCKET)fd, SOL_SOCKET, SO_ERROR, (char*)&soErr, &slen) != 0) {
+		outErr = WSAGetLastError();
+		return -1;
+	    }
+	    outErr = soErr;
+	    return (soErr == 0 && FD_ISSET((SOCKET)fd, &wfds)) ? 0 : -1;
+	}
+	remMs -= slice;
+    }
+    outErr = WSAETIMEDOUT;
+    return -1;
+}
+
+static inline std::string sslTempCertPath( const std::string &tag )
+{
+    char tdir[MAX_PATH] = {0};
+    DWORD n = GetTempPathA(sizeof(tdir), tdir);
+    std::string dir = (n > 0 && n < sizeof(tdir)) ? std::string(tdir, n) : (OSCADA::SYS ? OSCADA::SYS->workDir() : std::string("."));
+    if(!dir.empty() && dir[dir.size()-1] != '/' && dir[dir.size()-1] != '\\') dir += '\\';
+    return dir + "transport_SSL_" + tag + "_" + OSCADA::i2s((int)GetCurrentProcessId()) + "_" + OSCADA::i2s(rand()) + ".tmp";
+}
+#endif
 
 #define DEF_MaxClients		20
 #define DEF_MaxClientsPerHost	0
@@ -99,10 +196,11 @@ TTransSock::TTransSock( string name ) : TTypeTransport(MOD_ID), ctxIn(NULL), ctx
 
     modInfoMainSet(MOD_NAME, MOD_TYPE, MOD_VER, AUTHORS, DESCRIPTION, LICENSE, name);
 
-#if !__GLIBC_PREREQ(2,24)
+#if defined(__GLIBC_PREREQ) && !__GLIBC_PREREQ(2,24)
     use_getaddrinfo = false;
 #endif
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
     //CRYPTO reentrant init
     bufRes = (pthread_mutex_t*)malloc(CRYPTO_num_locks() * sizeof(pthread_mutex_t));
     for(int i = 0; i < CRYPTO_num_locks(); i++) pthread_mutex_init(&bufRes[i], NULL);
@@ -116,6 +214,7 @@ TTransSock::TTransSock( string name ) : TTypeTransport(MOD_ID), ctxIn(NULL), ctx
     SSL_library_init();
     SSL_load_error_strings();
     RAND_load_file("/dev/urandom", 1024);
+#endif
 
     //Set SSL method
 #if OPENSSL_VERSION_NUMBER >= 0x10000000L
@@ -145,6 +244,7 @@ TTransSock::~TTransSock( )
     if(ctxIn)	{ SSL_CTX_free(ctxIn); ctxIn = NULL; }
     if(ctxOut)	{ SSL_CTX_free(ctxOut); ctxOut = NULL; }
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
     CRYPTO_set_id_callback(NULL);
     CRYPTO_set_locking_callback(NULL);
     CRYPTO_set_dynlock_create_callback(NULL);
@@ -152,6 +252,7 @@ TTransSock::~TTransSock( )
     CRYPTO_set_dynlock_destroy_callback(NULL);
     for(int i = 0; i < CRYPTO_num_locks(); i++) pthread_mutex_destroy(&bufRes[i]);
     free(bufRes);
+#endif
 }
 
 /*void TTransSock::preDisable( int flag )
@@ -207,6 +308,7 @@ void TTransSock::cntrCmdProc( XMLNode *opt )
     TTypeTransport::cntrCmdProc(opt);
 }
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
 unsigned long TTransSock::id_function( )	{ return (unsigned long)pthread_self(); }
 
 void TTransSock::locking_function( int mode, int n, const char * file, int line )
@@ -235,6 +337,7 @@ void TTransSock::dyn_destroy_function( struct CRYPTO_dynlock_value *l, const cha
     pthread_mutex_destroy(&l->mutex);
     free(l);
 }
+#endif
 
 void TTransSock::load_( )
 {
@@ -269,7 +372,7 @@ string TTransSock::addrResolve( const string &host, const string &port, vector<s
     string aErr;
     struct sockaddr_storage ss;
 
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !defined(_WIN32)
     if(!mod->use_getaddrinfo) {
 	// Checking for port
 	char sBuf[256];
@@ -420,7 +523,11 @@ string TTransSock::outAttemptsHelp( bool noAdd )
 
 string TTransSock::MD5( const string &file )
 {
+#ifdef O_BINARY
+    int hd = open(file.c_str(), O_RDONLY|O_BINARY);
+#else
     int hd = open(file.c_str(), O_RDONLY);
+#endif
     if(hd < 0) return "";
 
     string data;
@@ -433,8 +540,8 @@ string TTransSock::MD5( const string &file )
     EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(mdctx, EVP_md5(), NULL);
     EVP_DigestUpdate(mdctx, (unsigned char*)data.data(), data.size());
-    unsigned int result_len = EVP_MD_size(EVP_md5());
-    unsigned char *result = (unsigned char *)OPENSSL_malloc(result_len);
+    unsigned int result_len = 0;
+    unsigned char result[EVP_MAX_MD_SIZE];
     EVP_DigestFinal_ex(mdctx, result, &result_len);
     EVP_MD_CTX_free(mdctx);
 #else
@@ -482,9 +589,15 @@ string TSocketIn::getStatus( )
 	    rez += TSYS::strMess(_("Processing time %s[%s]. "),
 		tm2s(1e-6*prcTm).c_str(), tm2s(1e-6*prcTmMax).c_str());
 
-	int bufSz, MSSsz; socklen_t sz = sizeof(socklen_t);
+	int bufSz = 0, MSSsz = 0; socklen_t sz = sizeof(int);
+#ifdef _WIN32
+	getsockopt((SOCKET)sockFd, SOL_SOCKET, SO_RCVBUF, (char*)&bufSz, &sz);
+#else
 	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (void*)&bufSz, &sz);
+#endif
+#if !defined(_WIN32) && defined(TCP_MAXSEG)
 	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (void*)&MSSsz, &sz);
+#endif
 	rez += TSYS::strMess(_("Size input buffer %s, MSS %s. "), TSYS::cpct2str(bufSz).c_str(), TSYS::cpct2str(MSSsz).c_str());
 
 	char buf[prmStrBuf_SZ], *rezSh = SSL_get_shared_ciphers(ssl, buf, sizeof(buf));
@@ -588,10 +701,16 @@ void TSocketIn::start( )
 		else {
 #if defined(__ANDROID__)
 		    cfile = MOD_TYPE "_" MOD_ID "_" + id() + "_" + i2s(rand()) + ".tmp";
+#elif defined(_WIN32)
+		    cfile = sslTempCertPath(id());
 #else
 		    cfile = tmpnam(err);
 #endif
+#ifdef O_BINARY
+		    int icfile = open(cfile.c_str(), O_EXCL|O_CREAT|O_WRONLY|O_BINARY, 0600);
+#else
 		    int icfile = open(cfile.c_str(), O_EXCL|O_CREAT|O_WRONLY, 0600);
+#endif
 		    if(icfile < 0) throw TError(nodePath().c_str(), _("Error opening the temporary file '%s': '%s'"), cfile.c_str(), strerror(errno));
 		    bool fOK = (write(icfile,certKey().data(),certKey().size()) == (int)certKey().size());
 		    if(close(icfile) != 0)
@@ -658,9 +777,16 @@ void TSocketIn::start( )
 	SYS->taskCreate(nodePath('.',true), taskPrior(), Task, this);
     }
 
+#ifdef _WIN32
+    int vl = 1; setsockopt((SOCKET)sockFd, SOL_SOCKET, SO_REUSEADDR, (const char*)&vl, sizeof(int));
+    if(inBufLen()) { vl = inBufLen()*1024; setsockopt((SOCKET)sockFd, SOL_SOCKET, SO_RCVBUF, (const char*)&vl, sizeof(int)); }
+#else
     int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &vl, sizeof(int));
+#ifdef TCP_MAXSEG
     if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, &vl, sizeof(int)); }
+#endif
     if(inBufLen()) { vl = inBufLen()*1024; setsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, &vl, sizeof(int)); }
+#endif
 
     runSt = true;
 
@@ -796,12 +922,21 @@ void *TSocketIn::Task( void *sock_in )
 	fd_set  rd_fd;
 	while(!s.endrun) {
 	    tv.tv_sec  = 0; tv.tv_usec = prmWait_DL*1000000;
+#ifdef _WIN32
+	    int aFd = BIO_get_fd(s.abio, NULL);
+	    FD_ZERO(&rd_fd); FD_SET((SOCKET)aFd, &rd_fd);
+	    int kz = select(0, &rd_fd, NULL, NULL, &tv);
+	    if(kz < 0 && !sslSockIsIntr(sslSockLastErr()))
+		throw TError(s.nodePath().c_str(), _("The input transport closed by the error: %s"), sslSockErrStr(sslSockLastErr()).c_str());
+	    if(kz <= 0 || !FD_ISSET((SOCKET)aFd, &rd_fd)) continue;
+#else
 	    FD_ZERO(&rd_fd); FD_SET(BIO_get_fd(s.abio,NULL), &rd_fd);
 
 	    int kz = select(BIO_get_fd(s.abio,NULL)+1,&rd_fd,NULL,NULL,&tv);
 	    if(kz < 0 && errno != EINTR)
 		throw TError(s.nodePath().c_str(), _("The input transport closed by the error: %s"), strerror(errno));
 	    if(kz <= 0 || !FD_ISSET(BIO_get_fd(s.abio,NULL),&rd_fd)) continue;
+#endif
 
 	    if(BIO_do_accept(s.abio) <= 0) {
 		ERR_error_string_n(ERR_peek_last_error(), err, sizeof(err));
@@ -875,11 +1010,13 @@ void *TSocketIn::Task( void *sock_in )
     //Client tasks stop command
     s.endrunCl = true;
 
+#ifndef _WIN32
     //Finding up already registered to terminate
     MtxAlloc res(s.sockRes, true);
     for(map<int, SSockIn*>::iterator iId = s.clId.begin(); iId != s.clId.end(); ++iId)
 	if(iId->second->pid) pthread_kill(iId->second->pid, SIGALRM);
     res.unlock();
+#endif
     TSYS::eventWait(s.clFree, true, string(MOD_ID)+": "+s.id()+_(" stopping client tasks ..."));
 
     pthread_attr_destroy(&pthr_attr);
@@ -952,6 +1089,16 @@ void *TSocketIn::ClTask( void *s_inf )
 		    //tv.tv_sec = pollPrt/1000; tv.tv_usec = (pollPrt%1000)*1000;
 		}
 
+#ifdef _WIN32
+		FD_ZERO(&rd_fd); FD_SET((SOCKET)s.sock, &rd_fd);
+		kz = select(0, &rd_fd, NULL, NULL, &tv);
+		if((kz == 0 && !pollPrt) || (kz == -1 && sslSockIsIntr(sslSockLastErr())) || (kz > 0 && !FD_ISSET((SOCKET)s.sock,&rd_fd))) continue;
+		if(kz < 0) {
+		    if(mess_lev() == TMess::Debug)
+			mess_debug(s.s->nodePath().c_str(), _("Socket has been terminated by the error %s"), sslSockErrStr(sslSockLastErr()).c_str());
+		    break;
+		}
+#else
 		FD_ZERO(&rd_fd); FD_SET(s.sock, &rd_fd);
 		kz = select(s.sock+1, &rd_fd, NULL, NULL, &tv);
 		if((kz == 0 && !pollPrt) || (kz == -1 && errno == EINTR) || (kz > 0 && !FD_ISSET(s.sock,&rd_fd))) continue;
@@ -960,11 +1107,16 @@ void *TSocketIn::ClTask( void *s_inf )
 			mess_debug(s.s->nodePath().c_str(), _("Socket has been terminated by the error %s"), strerror(errno));
 		    break;
 		}
+#endif
 	    }
 
 	    rez = 0;
 	    if(kz && (rez=BIO_read(s.bio,buf,sizeof(buf))) <= 0) {
+#ifdef _WIN32
+		if(rez < 0 && (BIO_should_retry(s.bio) || sslSockIsAgain(sslSockLastErr()))) continue;
+#else
 		if(rez < 0 && errno == EAGAIN)	continue;	//!!!! Appeared at the initiative connections
+#endif
 		break;
 	    }
 	    if(mess_lev() == TMess::Debug)
@@ -1278,9 +1430,15 @@ string TSocketOut::getStatus( )
 	if(mess_lev() == TMess::Debug && respTmMax)
 	    rez += TSYS::strMess(_("Response time %s[%s]. "), tm2s(1e-6*respTm).c_str(), tm2s(1e-6*respTmMax).c_str());
 
-	int bufSz, MSSsz; socklen_t sz = sizeof(socklen_t), sockFd = BIO_get_fd(conn, NULL);
+	int bufSz = 0, MSSsz = 0; socklen_t sz = sizeof(int), sockFd = BIO_get_fd(conn, NULL);
+#ifdef _WIN32
+	getsockopt((SOCKET)sockFd, SOL_SOCKET, SO_RCVBUF, (char*)&bufSz, &sz);
+#else
 	getsockopt(sockFd, SOL_SOCKET, SO_RCVBUF, (void*)&bufSz, &sz);
+#endif
+#if !defined(_WIN32) && defined(TCP_MAXSEG)
 	getsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, (void*)&MSSsz, &sz);
+#endif
 	rez += TSYS::strMess(_("Size input buffer %s, MSS %s. "), TSYS::cpct2str(bufSz).c_str(), TSYS::cpct2str(MSSsz).c_str());
     }
 
@@ -1349,6 +1507,24 @@ string TSocketOut::connectSSL( const string &addr, SSL **ssl, BIO **conn,
 	for(unsigned iA = 0; iA < addrs.size(); iA++) {
 	    sockaddr_storage &ss = addrs[iA];
 	    try {
+#ifdef _WIN32
+		SOCKET sRaw = socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0);
+		if(sRaw == INVALID_SOCKET)
+		    throw TError(mod->nodePath().c_str(), _("Error creating TCP socket: %s!"), sslSockErrStr(sslSockLastErr()).c_str());
+		sockFd = (int)sRaw;
+		int vl = 1;
+		setsockopt((SOCKET)sockFd, SOL_SOCKET, SO_REUSEADDR, (const char*)&vl, sizeof(int));
+
+		//Connect to the socket
+		sslSockSetNonBlock(sockFd, true);
+		int res = connect((SOCKET)sockFd, (sockaddr*)&ss, sslSockAddrLen(ss));
+		int wErr = (res == SOCKET_ERROR) ? sslSockLastErr() : 0;
+		if(res == SOCKET_ERROR && sslSockIsInProgress(wErr))
+		    res = sslSockConnectWait(sockFd, tmCon, wErr);
+		if(res)	throw TError(mod->nodePath().c_str(),
+		    _("Error connecting to the internet socket '%s:%s' during the time %s, it seems in down or inaccessible: '%s (%d)'!"),
+		    ssl_host_.c_str(), ssl_port.c_str(), tm2s(1e-3*tmCon).c_str(), sslSockErrStr(wErr).c_str(), wErr);
+#else
 		if((sockFd=socket((((sockaddr*)&ss)->sa_family==AF_INET6)?PF_INET6:PF_INET,SOCK_STREAM,0)) == -1)
 		    throw TError(mod->nodePath().c_str(), _("Error creating TCP socket: %s!"), strerror(errno));
 		int vl = 1;
@@ -1370,6 +1546,7 @@ string TSocketOut::connectSSL( const string &addr, SSL **ssl, BIO **conn,
 		if(res)	throw TError(mod->nodePath().c_str(),
 		    _("Error connecting to the internet socket '%s:%s' during the time %s, it seems in down or inaccessible: '%s (%d)'!"),
 		    ssl_host_.c_str(), ssl_port.c_str(), tm2s(1e-3*tmCon).c_str(), strerror(errno), errno);
+#endif
 
 		//Certificates, private key and it password loading
 
@@ -1379,10 +1556,16 @@ string TSocketOut::connectSSL( const string &addr, SSL **ssl, BIO **conn,
 		else if(!sTrm(certKey).empty()) {
 #if defined(__ANDROID__)
 		    cfile = MOD_TYPE "_" MOD_ID "_" + i2s(rand()) + ".tmp";
+#elif defined(_WIN32)
+		    cfile = sslTempCertPath("out");
 #else
 		    cfile = tmpnam(err);
 #endif
+#ifdef O_BINARY
+		    int icfile = open(cfile.c_str(), O_EXCL|O_CREAT|O_WRONLY|O_BINARY, 0600);
+#else
 		    int icfile = open(cfile.c_str(), O_EXCL|O_CREAT|O_WRONLY, 0600);
+#endif
 		    if(icfile < 0) throw TError(mod->nodePath().c_str(), _("Error opening the temporary file '%s': '%s'"), cfile.c_str(), strerror(errno));
 		    bool fOK = (write(icfile,certKey.data(),certKey.size()) == (int)certKey.size());
 		    if(close(icfile) != 0)
@@ -1423,7 +1606,11 @@ string TSocketOut::connectSSL( const string &addr, SSL **ssl, BIO **conn,
 		    throw TError(mod->nodePath().c_str(), "SSL_set_fd: %s", err);
 		}
 
+#ifdef _WIN32
+		sslSockSetNonBlock(sockFd, false);	//Clear nonblock
+#else
 		fcntl(sockFd, F_SETFL, flags);	//Clear nonblock
+#endif
 		if(SSL_connect(*ssl) != 1) {
 		    ERR_error_string_n(ERR_peek_last_error(), err, sizeof(err));
 		    throw TError(mod->nodePath().c_str(), "SSL_connect: %s", err);
@@ -1433,15 +1620,24 @@ string TSocketOut::connectSSL( const string &addr, SSL **ssl, BIO **conn,
 		BIO_set_ssl(*conn, *ssl, BIO_NOCLOSE);
 		BIO_set_nbio(*conn, 1);
 
+#ifdef _WIN32
+		sslSockSetNonBlock(sockFd, true);
+#else
 		fcntl(sockFd, F_SETFL, flags|O_NONBLOCK);
+#endif
 
 		connAddr = TTransSock::addrGet(ss);
 
 	    } catch(TError &err) {
 		aErr = err.mess;
 		if(*conn)	BIO_reset(*conn);
+#ifdef _WIN32
+		if(sockFd >= 0 && sslSockClose(sockFd) != 0)
+		    mess_warning(mod->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, sslSockErrStr(sslSockLastErr()).c_str(), sslSockLastErr());
+#else
 		if(sockFd >= 0 && close(sockFd) != 0)
 		    mess_warning(mod->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sockFd, strerror(errno), errno);
+#endif
 		sockFd = -1;
 		if(*conn)	{ BIO_free_all(*conn); *conn = NULL; }
 		if(*ssl)	{ SSL_free(*ssl); *ssl = NULL; }
@@ -1466,8 +1662,14 @@ void TSocketOut::disconnectSSL( SSL **ssl, BIO **conn )
 	BIO_flush(*conn);
 	BIO_reset(*conn);
 
+#ifdef _WIN32
+	int sFd = BIO_get_fd(*conn, NULL);
+	if(sFd >= 0 && sslSockClose(sFd) != 0)
+	    mess_warning(mod->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), sFd, sslSockErrStr(sslSockLastErr()).c_str(), sslSockLastErr());
+#else
 	if(close(BIO_get_fd(*conn,NULL)) != 0)
 	    mess_warning(mod->nodePath().c_str(), _("Closing the socket %d error '%s (%d)'!"), BIO_get_fd(*conn,NULL), strerror(errno), errno);
+#endif
 	BIO_free_all(*conn);
 
 	*conn = NULL;
@@ -1495,8 +1697,14 @@ void TSocketOut::start( int tmCon )
 				    tmCon?tmCon:mTmCon, certKey(), pKeyPass(), certKeyFile());
 
 	    int sockFd = BIO_get_fd(conn,NULL);
+#ifdef _WIN32
+	    int vl = 1; setsockopt((SOCKET)sockFd, SOL_SOCKET, SO_REUSEADDR, (const char*)&vl, sizeof(int));
+#else
 	    int vl = 1; setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &vl, sizeof(int));
+#ifdef TCP_MAXSEG
 	    if(MSS()) { vl = MSS(); setsockopt(sockFd, IPPROTO_TCP, TCP_MAXSEG, &vl, sizeof(int)); }
+#endif
+#endif
 	} catch(TError &err) {
 	    if(logLen()) pushLogMess(TSYS::strMess(_("Error connecting: %s"),err.mess.c_str()));
 	    throw;
@@ -1507,12 +1715,20 @@ void TSocketOut::start( int tmCon )
 	    throw TError(nodePath(), _("The force socket is deactivated!"));
 	if(!conn)
 	    throw TError(nodePath(), _("The force socket is not activated!"));
-	int sockFd = BIO_get_fd(conn,NULL),
-	    flags = fcntl(sockFd, F_GETFL, 0);
+	int sockFd = BIO_get_fd(conn,NULL);
+#ifdef _WIN32
+	if(sslSockSetNonBlock(sockFd, true) != 0) {
+	    int wErr = sslSockLastErr();
+	    disconnectSSL(NULL, &conn); ssl = NULL; setAddr(S_NM_SOCKET ":-1");
+	    throw TError(nodePath().c_str(), _("Error the force socket %d using: '%s (%d)'!"), sockFd, sslSockErrStr(wErr).c_str(), wErr);
+	}
+#else
+	int flags = fcntl(sockFd, F_GETFL, 0);
 	if(fcntl(sockFd,F_SETFL,flags|O_NONBLOCK) < 0) {
 	    disconnectSSL(NULL, &conn); ssl = NULL; setAddr(S_NM_SOCKET ":-1");
 	    throw TError(nodePath().c_str(), _("Error the force socket %d using: '%s (%d)'!"), sockFd, strerror(errno), errno);
 	}
+#endif
     }
 
     mLstReqTm = TSYS::curTime();
@@ -1573,7 +1789,12 @@ repeate:
 	// Write request
 	do { ret = BIO_write(conn, oBuf, oLen); } while(ret < 0 && SSL_get_error(ssl,ret) == SSL_ERROR_WANT_WRITE);
 	if(ret <= 0) {
+#ifdef _WIN32
+	    int wErr = sslSockLastErr();
+	    err = TSYS::strMess("%s (%d)", sslSockErrStr(wErr).c_str(), wErr);
+#else
 	    err = TSYS::strMess("%s (%d)", strerror(errno), errno);
+#endif
 	    stop();
 	    if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error writing: %s"), err.c_str());
 	    if(logLen()) pushLogMess(TSYS::strMess(_("Error writing: %s"), err.c_str()));
@@ -1599,16 +1820,29 @@ repeate:
 	ret = BIO_read(conn, iBuf, iLen);
 	if(ret > 0) trIn += ret;
 	else if(ret == 0) {
+#ifdef _WIN32
+	    int wErr = sslSockLastErr();
+	    err = wErr ? TSYS::strMess("%s (%d)", sslSockErrStr(wErr).c_str(), wErr) : _("No data, the connection seems closed");
+#else
 	    err = errno ? TSYS::strMess("%s (%d)",strerror(errno),errno) : _("No data, the connection seems closed");
+#endif
 	    stop();
 	    if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error reading: %s"), err.c_str());
 	    if(logLen()) pushLogMess(TSYS::strMess(_("Error reading: %s"), err.c_str()));
 	    if(!writeReq || notReq) throw TError(nodePath().c_str(),_("Error reading: %s"), err.c_str());
 	    start();
+#ifdef _WIN32
+	    if(!wErr && wAttempts == 1) wAttempts = 2;		//!!!! To restore the lost connections
+#else
 	    if(!errno && wAttempts == 1) wAttempts = 2;		//!!!! To restore the lost connections
+#endif
 	    goto repeate;
 	}
+#ifdef _WIN32
+	else if(ret < 0 && SSL_get_error(ssl,ret) != SSL_ERROR_WANT_READ && SSL_get_error(ssl,ret) != SSL_ERROR_WANT_WRITE && !BIO_should_retry(conn) && !sslSockIsAgain(sslSockLastErr())) {
+#else
 	else if(ret < 0 && SSL_get_error(ssl,ret) != SSL_ERROR_WANT_READ && SSL_get_error(ssl,ret) != SSL_ERROR_WANT_WRITE && errno != EAGAIN) {
+#endif
 	    ERR_error_string_n(ERR_peek_last_error(), err_, sizeof(err_));
 	    throw TError(nodePath().c_str(), "BIO_read: %s", err_);
 	}
@@ -1620,8 +1854,13 @@ repeate:
 
 	    int sockFd = BIO_get_fd(conn, NULL);
 	    tv.tv_sec  = time/1000; tv.tv_usec = 1000*(time%1000);
+#ifdef _WIN32
+	    FD_ZERO(&rd_fd); FD_SET((SOCKET)sockFd, &rd_fd);
+	    kz = select(0, &rd_fd, NULL, NULL, &tv);
+#else
 	    FD_ZERO(&rd_fd); FD_SET(sockFd, &rd_fd);
 	    kz = select(sockFd+1, &rd_fd, NULL, NULL, &tv);
+#endif
 	    if(kz == 0) {
 		err = _("Reading timeouted.");
 		if(!notReq) {
@@ -1644,13 +1883,27 @@ repeate:
 		throw TError(nodePath(), err);
 	    }
 	    else if(kz < 0) {
+#ifdef _WIN32
+		int wErr = sslSockLastErr();
+		err = TSYS::strMess("%s (%d)", sslSockErrStr(wErr).c_str(), wErr);
+#else
 		err = TSYS::strMess("%s (%d)", strerror(errno), errno);
+#endif
 		stop();
 		if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error reading (select): %s"), err.c_str());
 		if(logLen()) pushLogMess(TSYS::strMess(_("Error reading (select): %s"), err.c_str()));
 		mLstReqTm = TSYS::curTime();
 		throw TError(nodePath().c_str(),_("Error reading (select): %s"), err.c_str());
 	    }
+#ifdef _WIN32
+	    else if(FD_ISSET((SOCKET)sockFd,&rd_fd)) {
+		for(int iRtr = 0; (ret=BIO_read(conn,iBuf,iLen)) == -1 && (BIO_should_retry(conn) || sslSockIsAgain(sslSockLastErr())) && iRtr < /*time*/mTmNext; ++iRtr)
+		    TSYS::sysSleep(1e-3);
+
+		if(ret < 0 || (ret == 0 && writeReq && !notReq)) {
+		    int wErr = sslSockLastErr();
+		    err = (ret < 0) ? TSYS::strMess("%s (%d)", sslSockErrStr(wErr).c_str(), wErr) : _("No data, the connection seems closed");
+#else
 	    else if(FD_ISSET(sockFd,&rd_fd)) {
 		//!!!! Reading in that way since some time read() return < 0 after the select() pass,
 		//     especially from initiative connections.
@@ -1662,6 +1915,7 @@ repeate:
 		// * Retry if any data was wrote, but no reply there in the request mode
 		if(ret < 0 || (ret == 0 && writeReq && !notReq)) {
 		    err = (ret < 0) ? TSYS::strMess("%s (%d)",strerror(errno),errno) : _("No data, the connection seems closed");
+#endif
 		    if(mess_lev() == TMess::Debug) mess_debug(nodePath().c_str(), _("Error reading: %s"), err.c_str());
 		    if(logLen()) pushLogMess(TSYS::strMess(_("Error reading: %s"),err.c_str()));
 		    if(!notReq && writeReq) {
