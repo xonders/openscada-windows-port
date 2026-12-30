@@ -6,8 +6,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build-win32}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist-win32}"
 PKG_DIR="${PKG_DIR:-${DIST_DIR}/OpenSCADA-Client}"
+NETSNMP_MIBS_DIR="${NETSNMP_MIBS_DIR:-${BUILD_DIR}/deps/netsnmp/share/snmp/mibs}"
 STRIP_BINARIES="${STRIP_BINARIES:-1}"
 OVERWRITE_CONFIG="${OVERWRITE_CONFIG:-0}"
 
@@ -60,6 +62,12 @@ fi
 
 if [[ -d "${DIST_DIR}/share/locale" ]]; then
     cp -rf "${DIST_DIR}/share/locale/"* "${PKG_DIR}/locale/"
+fi
+
+if [[ -d "${NETSNMP_MIBS_DIR}" ]]; then
+    echo "==> Copying Net-SNMP MIB files"
+    mkdir -p "${PKG_DIR}/mibs"
+    cp -f "${NETSNMP_MIBS_DIR}/"*.txt "${PKG_DIR}/mibs/" 2>/dev/null || true
 fi
 
 echo "==> Deploying Qt5 plugins"

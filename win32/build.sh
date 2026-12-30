@@ -2,13 +2,14 @@
 set -euo pipefail
 
 # Out-of-tree build script for OpenSCADA Windows (MSYS2 UCRT64)
-# Stage 3 scope: Core + Sockets + SelfSystem + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch + Special
+# Stage 4 scope: Core + Sockets + SelfSystem + SSL + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + FSArch + Special
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SRC_DIR="${SRC_DIR:-${ROOT_DIR}/openscada}"
 BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build-win32}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist-win32}"
+NETSNMP_DIR="${NETSNMP_DIR:-${BUILD_DIR}/deps/netsnmp}"
 RUN_AUTORECONF="${RUN_AUTORECONF:-1}"
 RUN_CONFIGURE="${RUN_CONFIGURE:-1}"
 
@@ -18,6 +19,11 @@ if [[ "${MSYSTEM:-}" != "UCRT64" ]]; then
     echo "WARNING: Expected MSYSTEM=UCRT64 (got '${MSYSTEM:-unset}')."
 fi
 export ACLOCAL_PATH="/ucrt64/share/aclocal${ACLOCAL_PATH:+:${ACLOCAL_PATH}}"
+
+if [[ ! -f "${NETSNMP_DIR}/include/net-snmp/net-snmp-config.h" ]] || [[ ! -f "${NETSNMP_DIR}/lib/libnetsnmp.a" ]]; then
+    echo "==> Building Net-SNMP dependency via win32/build_netsnmp.sh"
+    NETSNMP_PREFIX="${NETSNMP_DIR}" "${SCRIPT_DIR}/build_netsnmp.sh"
+fi
 
 if [[ "${RUN_AUTORECONF}" == "1" || ! -x "${SRC_DIR}/configure" ]]; then
     echo "==> Running autoreconf in ${SRC_DIR}"
@@ -31,7 +37,9 @@ mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
 
 if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
-    echo "==> Configuring OpenSCADA (Stage 3: Qt Client + BD.SQLite + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch + Special)"
+    echo "==> Configuring OpenSCADA (Qt Client + BD.SQLite + SSL + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + FSArch + Special)"
+    CPPFLAGS="-I${NETSNMP_DIR}/include${CPPFLAGS:+ ${CPPFLAGS}}" \
+    LDFLAGS="-L${NETSNMP_DIR}/lib${LDFLAGS:+ ${LDFLAGS}}" \
     "${SRC_DIR}/configure" \
         --build=x86_64-w64-mingw32 \
         --host=x86_64-w64-mingw32 \
@@ -45,12 +53,15 @@ if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
         --enable-DAQGate \
         --enable-ModBus \
         --enable-LogicLev \
+        --enable-OPC_UA \
+        --enable-SNMP \
         --enable-VCAEngine \
         --enable-FLibSYS \
         --enable-FLibMath \
         --enable-FLibComplex1 \
         --enable-SystemTests \
         --enable-Sockets=incl \
+        --enable-SSL \
         --enable-SelfSystem=incl \
         --with-qt5=yes \
         --enable-QTStarter \

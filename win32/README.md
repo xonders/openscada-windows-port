@@ -31,11 +31,12 @@ pacman -Syu --noconfirm
 pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 ```
 
-## Building (Stage 3: Qt Client + BD.SQLite + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + FSArch + Special)
+## Building (Qt Client + BD.SQLite + SSL + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + FSArch + Special)
 From the **MSYS2 UCRT64** shell:
 ```bash
 ./win32/build.sh
 ```
+`win32/build.sh` automatically invokes `./win32/build_netsnmp.sh` on first run to build a static `libnetsnmp.a` and standard MIB files into `build-win32/deps/netsnmp/`.
 
 ## Packaging a Standalone Portable Bundle
 From the **MSYS2 UCRT64** shell (after `build.sh`):
@@ -46,9 +47,10 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) 
 - `openscada.exe` (Windows GUI subsystem — launches with no console window)
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
-- `modules/` (`arh_FSArch.dll`, `bd_SQLite.dll`, `daq_DAQGate.dll`, `daq_JavaLikeCalc.dll`, `daq_LogicLev.dll`, `daq_ModBus.dll`, `spec_FLibComplex1.dll`, `spec_FLibMath.dll`, `spec_FLibSYS.dll`, `spec_SystemTests.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_VCAEngine.dll`, `ui_Vision.dll`)
+- `modules/` (`arh_FSArch.dll`, `bd_SQLite.dll`, `daq_DAQGate.dll`, `daq_JavaLikeCalc.dll`, `daq_LogicLev.dll`, `daq_ModBus.dll`, `daq_OPC_UA.dll`, `daq_SNMP.dll`, `spec_FLibComplex1.dll`, `spec_FLibMath.dll`, `spec_FLibSYS.dll`, `spec_SystemTests.dll`, `tr_SSL.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_VCAEngine.dll`, `ui_Vision.dll`)
+- `mibs/` (standard Net-SNMP MIB `.txt` files loaded automatically by `DAQ.SNMP`)
 - `busybox.exe` (busybox-w32 64-bit UTF-8, GPLv2 — provides POSIX `sh` and core Unix applets for `Special.FLibSYS.sysCall`, executed silently via `CREATE_NO_WINDOW`)
-- Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), OpenSSL (`libcrypto-4-x64.dll`), FFTW3 (`libfftw3-3.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
+- Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), OpenSSL (`libssl-4-x64.dll`, `libcrypto-4-x64.dll`), FFTW3 (`libfftw3-3.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf`
 - `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
 
