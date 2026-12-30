@@ -104,6 +104,7 @@
 #define LIBOPC_UA_H
 
 #include <stdint.h>
+#include <pthread.h>
 
 #include <string>
 #include <deque>

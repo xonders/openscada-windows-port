@@ -24,7 +24,9 @@
 #include <stdarg.h>
 #include <string.h>
 #include <math.h>
+#ifndef _WIN32
 #include <endian.h>
+#endif
 
 #include <openssl/bio.h>
 #include <openssl/ssl.h>

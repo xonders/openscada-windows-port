@@ -18,9 +18,26 @@
 #ifndef _IEEE754_H
 
 #define _IEEE754_H 1
-#include <features.h>
-
-#include <endian.h>
+#ifdef _WIN32
+# ifndef __LITTLE_ENDIAN
+#  define __LITTLE_ENDIAN    1234
+#  define __BIG_ENDIAN       4321
+#  define __BYTE_ORDER       __LITTLE_ENDIAN
+#  define __FLOAT_WORD_ORDER __LITTLE_ENDIAN
+# endif
+# ifndef __BEGIN_DECLS
+#  ifdef __cplusplus
+#   define __BEGIN_DECLS extern "C" {
+#   define __END_DECLS   }
+#  else
+#   define __BEGIN_DECLS
+#   define __END_DECLS
+#  endif
+# endif
+#else
+# include <features.h>
+# include <endian.h>
+#endif
 
 __BEGIN_DECLS
 
