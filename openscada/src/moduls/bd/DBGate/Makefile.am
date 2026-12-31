@@ -9,7 +9,8 @@ else
 oscd_modul_LTLIBRARIES = bd_DBGate.la
 bd_DBGate_la_CXXFLAGS =
 bd_DBGate_la_LIBTOOLFLAGS = --tag=disable-static
-bd_DBGate_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+bd_DBGate_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+bd_DBGate_la_LIBADD  = $(LIB_MOD)
 endif
 
 bd_DBGate_la_SOURCES = DBGate.cpp

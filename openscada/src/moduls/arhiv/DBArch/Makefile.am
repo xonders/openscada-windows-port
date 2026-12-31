@@ -8,7 +8,8 @@ arh_DBArch_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = arh_DBArch.la
 arh_DBArch_la_LIBTOOLFLAGS = --tag=disable-static
-arh_DBArch_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+arh_DBArch_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+arh_DBArch_la_LIBADD  = $(LIB_MOD)
 endif
 
 arh_DBArch_la_SOURCES = arch.cpp mess.cpp val.cpp
