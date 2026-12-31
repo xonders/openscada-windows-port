@@ -11,7 +11,10 @@ Unicode True
   !define APP_NAME "OpenSCADA"
 !endif
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.9-beta2"
+  !define APP_VERSION "0.9.9-5 LTS (beta2)"
+!endif
+!ifndef VI_PRODUCT_VERSION
+  !define VI_PRODUCT_VERSION "0.9.9.5"
 !endif
 !ifndef APP_DISPLAY_NAME
   !define APP_DISPLAY_NAME "${APP_NAME} ${APP_VERSION}"
@@ -32,7 +35,7 @@ Unicode True
   !define LICENSE_FILE "..\openscada\COPYING"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\dist-win32\OpenSCADA-${APP_VERSION}-win64-setup.exe"
+  !define OUT_FILE "..\dist-win32\OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe"
 !endif
 !ifndef INST_SIZE_KB
   !define INST_SIZE_KB 178000
@@ -78,6 +81,16 @@ ShowUninstDetails show
 ; Auto-selected UI languages (matches Windows OS language)
 !insertmacro MUI_LANGUAGE "Ukrainian"
 !insertmacro MUI_LANGUAGE "English"
+
+; Windows PE version metadata for the installer executable
+VIProductVersion "${VI_PRODUCT_VERSION}"
+VIFileVersion "${VI_PRODUCT_VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${APP_NAME}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "${APP_DISPLAY_NAME} Setup"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "${APP_PUBLISHER}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "Copyright (C) 2003-2026 Roman Savochenko (GPLv2)"
 
 ; Messages
 LangString MSG_ALREADY_INSTALLED ${LANG_ENGLISH} \

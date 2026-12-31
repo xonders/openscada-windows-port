@@ -3,8 +3,8 @@
 IDI_APPICON ICON "openscada.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     0,9,9,0
-PRODUCTVERSION  0,9,9,0
+FILEVERSION     0,9,9,5
+PRODUCTVERSION  0,9,9,5
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0
 FILEOS          VOS__WINDOWS32
@@ -16,13 +16,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName",      "OpenSCADA Project"
-            VALUE "FileDescription",  "OpenSCADA SCADA/HMI Client"
-            VALUE "FileVersion",      "0.9.9"
+            VALUE "FileDescription",  "OpenSCADA 0.9.9-5 LTS for Windows"
+            VALUE "FileVersion",      "0.9.9-5 LTS"
             VALUE "InternalName",     "openscada"
             VALUE "LegalCopyright",   "Copyright (C) 2003-2026 Roman Savochenko (GPLv2)"
             VALUE "OriginalFilename", "openscada.exe"
             VALUE "ProductName",      "OpenSCADA"
-            VALUE "ProductVersion",   "0.9.9"
+            VALUE "ProductVersion",   "0.9.9-5 LTS"
         END
     END
     BLOCK "VarFileInfo"

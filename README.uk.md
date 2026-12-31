@@ -2,12 +2,13 @@
 
 Українською | **[English](README.md)**
 
+![OpenSCADA](https://img.shields.io/badge/OpenSCADA-0.9.9--5%20LTS-009688)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows)
 ![Toolchain](https://img.shields.io/badge/toolchain-MSYS2%20UCRT64%20%7C%20MinGW--w64%20%7C%20Qt5-41CD52)
 ![Status](https://img.shields.io/badge/status-Beta%20(32%2F49%20modules)-orange)
 ![License](https://img.shields.io/badge/license-GPL--2.0-blue)
 
-Неофіційний нативний **64-бітний Windows-порт** системи **[OpenSCADA 0.9.9](http://oscada.org)** (оригінальний розробник — Роман Савоченко), зібраний за допомогою MSYS2 UCRT64 / MinGW-w64 GCC та Qt5.
+Неофіційний нативний **64-бітний Windows-порт** системи **[OpenSCADA 0.9.9-5 LTS](http://oscada.org)** (актуальний реліз із довготривалою підтримкою — Long-Term Support; оригінальний розробник — Роман Савоченко), зібраний за допомогою MSYS2 UCRT64 / MinGW-w64 GCC та Qt5.
 
 > **Мета проєкту:** запуск OpenSCADA напряму у Windows без WSL, Cygwin або встановленого MSYS2 — як у вигляді портативної теки, так і через інсталятор NSIS.
 
@@ -96,7 +97,8 @@ pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 # PROFILE=client PKG_DIR=dist-win32/OpenSCADA-Client-Lite ./win32/package.sh
 
 # 4. (Опціонально) Створення єдиного NSIS-інсталятора (Повна / Клієнт / Вибіркова)
-RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
+./win32/make_installer.sh
+# -> dist-win32/OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe
 ```
 
 ### Режими єдиного Windows-інсталятора
@@ -119,7 +121,7 @@ data/         Дані OpenSCADA, іконки та бібліотеки при�
 win32/        Скрипти збірки, пакування, Net-SNMP, NSIS та busybox.exe
 ```
 
-- Гілка `upstream` (тег `upstream/0.9.9`) — незмінений офіційний реліз OpenSCADA.
+- Гілка `upstream` (тег `upstream/0.9.9`, OpenSCADA `0.9.9-5 LTS`) — незмінений офіційний реліз OpenSCADA.
 - Гілка `win32-0.9.9` — атомарні коміти Windows-адаптації поверх `upstream/0.9.9`.
 
 Оновлення на наступну версію (наприклад, `0.9.10`):

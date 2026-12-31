@@ -1,4 +1,4 @@
-# OpenSCADA Windows Port (MSYS2 UCRT64)
+# OpenSCADA 0.9.9-5 LTS — Windows Port (MSYS2 UCRT64)
 
 ## Repository Layout
 - `openscada/` — OpenSCADA source tree (unversioned directory name for clean Git history across releases)
@@ -9,7 +9,7 @@
 - `dist-win32/` — Staged installation output (ignored by Git)
 
 ## Branch Strategy
-- `upstream` — Pristine upstream releases tagged `upstream/<version>` (e.g. `upstream/0.9.9`)
+- `upstream` — Pristine upstream releases tagged `upstream/<version>` (e.g. `upstream/0.9.9`, currently `0.9.9-5 LTS`)
 - `win32-<version>` — Windows adaptation commits rebased cleanly on top of `upstream/<version>`
 
 ## Updating to a New Upstream Release (e.g. 0.9.10)
@@ -63,9 +63,9 @@ The folder can be copied to any 64-bit Windows machine without installing MSYS2 
 ## Building the Unified Windows Installer (NSIS)
 From the **MSYS2 UCRT64** shell (after `build.sh`):
 ```bash
-RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
+./win32/make_installer.sh
 ```
-This stages a clean full copy of the portable bundle (with the pristine default `oscada.xml`), computes exact runtime DLL dependency sets dynamically via `ldd`, and compiles a single LZMA-compressed 64-bit installer at `dist-win32/OpenSCADA-0.9.9-beta2-win64-setup.exe`:
+This stages a clean full copy of the portable bundle (with the pristine default `oscada.xml`), computes exact runtime DLL dependency sets dynamically via `ldd`, and compiles a single LZMA-compressed 64-bit installer at `dist-win32/OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe`:
 - **Components page** with two presets plus automatic **Custom** mode:
   - **Full (all 30 modules):** all modules, `busybox.exe`, Net-SNMP MIBs, and full `oscada_start.xml`
   - **Remote Client:** Core + `DB.SQLite`, `UI.QTStarter`, `UI.QTCfg`, `UI.Vision`, and `Transport.SSL` (+ OpenSSL), using `oscada_start_client.xml`
@@ -74,7 +74,7 @@ This stages a clean full copy of the portable bundle (with the pristine default 
 - Cleans stale binaries/modules/MIBs/DLLs on reinstall so switching between Full, Client, and Custom leaves no orphans
 - Displays GPLv2 license and auto-selects Ukrainian or English wizard UI
 - On uninstall, removes only program files (including `mibs/`) and keeps user projects in `%USERPROFILE%\.openscada\` untouched
-- Customize version tag via `RELEASE_SUFFIX="" ./win32/make_installer.sh` or `APP_VERSION=0.9.9-beta2 ./win32/make_installer.sh`
+- Customize version tag via `RELEASE_SUFFIX="" ./win32/make_installer.sh` (outputs `OpenSCADA-0.9.9-5-LTS-win64-setup.exe`), or override `UPSTREAM_REV`, `LTS_TAG`, `APP_VERSION`, or `APP_FILE_VERSION`
 
 ## Running, Projects, & Remote OpenSCADA Stations
 1. **Project Manager mode (default):** launch `openscada.exe` (or `openscada.bat`) without `--config`. **QTStarter** opens the Projects Manager showing projects in `%USERPROFILE%\.openscada\` (override with `--projUserDir=<dir>`):

@@ -2,12 +2,13 @@
 
 **[Українською](README.uk.md)** | English
 
+![OpenSCADA](https://img.shields.io/badge/OpenSCADA-0.9.9--5%20LTS-009688)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows)
 ![Toolchain](https://img.shields.io/badge/toolchain-MSYS2%20UCRT64%20%7C%20MinGW--w64%20%7C%20Qt5-41CD52)
 ![Status](https://img.shields.io/badge/status-Beta%20(32%2F49%20modules)-orange)
 ![License](https://img.shields.io/badge/license-GPL--2.0-blue)
 
-Unofficial native **64-bit Windows** port of **[OpenSCADA 0.9.9](http://oscada.org)** (originally developed for Linux by Roman Savochenko), built with MSYS2 UCRT64 / MinGW-w64 GCC and Qt5.
+Unofficial native **64-bit Windows** port of **[OpenSCADA 0.9.9-5 LTS](http://oscada.org)** (latest Long-Term Support release, originally developed for Linux by Roman Savochenko), built with MSYS2 UCRT64 / MinGW-w64 GCC and Qt5.
 
 > **Goal:** Run OpenSCADA natively on Windows without WSL, Cygwin, or MSYS2 runtime dependencies — both as a standalone portable folder and via an NSIS installer.
 
@@ -96,7 +97,8 @@ pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 # PROFILE=client PKG_DIR=dist-win32/OpenSCADA-Client-Lite ./win32/package.sh
 
 # 4. (Optional) Build unified NSIS installer (Full / Remote Client / Custom)
-RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
+./win32/make_installer.sh
+# -> dist-win32/OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe
 ```
 
 ### Unified Windows Installer Presets
@@ -119,7 +121,7 @@ data/         OpenSCADA data files, icons, and sample libraries
 win32/        Windows build, packaging, Net-SNMP, NSIS scripts, and busybox.exe
 ```
 
-- `upstream` branch (tagged `upstream/0.9.9`) — pristine upstream OpenSCADA release.
+- `upstream` branch (tagged `upstream/0.9.9`, OpenSCADA `0.9.9-5 LTS`) — pristine upstream OpenSCADA release.
 - `win32-0.9.9` branch — atomic Windows adaptation commits layered cleanly on top of `upstream/0.9.9`.
 
 To update to a newer OpenSCADA release (e.g., `0.9.10`):

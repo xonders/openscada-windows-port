@@ -22,11 +22,18 @@ if ! command -v makensis >/dev/null 2>&1; then
 fi
 
 # Extract OpenSCADA version from configure.ac unless overridden
-BASE_VER="$(sed -n 's/^AC_INIT(\[OpenSCADA\],\[\([^]]*\)\].*/\1/p' "${SRC_DIR}/configure.ac" | head -n 1)"
+BASE_VER="$(sed -n 's/^AC_INIT([^,]*,[[:space:]]*\[\([^]]*\)\].*/\1/p' "${SRC_DIR}/configure.ac" | head -n 1)"
 BASE_VER="${BASE_VER:-0.9.9}"
-RELEASE_SUFFIX="${RELEASE_SUFFIX--beta1}"
-APP_VERSION="${APP_VERSION:-${BASE_VER}${RELEASE_SUFFIX}}"
-OUT_FILE="${OUT_FILE:-${DIST_DIR}/OpenSCADA-${APP_VERSION}-win64-setup.exe}"
+UPSTREAM_REV="${UPSTREAM_REV:-5}"
+LTS_TAG="${LTS_TAG:-LTS}"
+FULL_VER="${BASE_VER}${UPSTREAM_REV:+-${UPSTREAM_REV}}${LTS_TAG:+ ${LTS_TAG}}"
+FILE_VER="${BASE_VER}${UPSTREAM_REV:+-${UPSTREAM_REV}}${LTS_TAG:+-${LTS_TAG}}"
+VI_PRODUCT_VERSION="${VI_PRODUCT_VERSION:-${BASE_VER}.${UPSTREAM_REV:-0}}"
+RELEASE_SUFFIX="${RELEASE_SUFFIX--beta2}"
+RELEASE_LABEL="${RELEASE_SUFFIX#-}"
+APP_VERSION="${APP_VERSION:-${FULL_VER}${RELEASE_LABEL:+ (${RELEASE_LABEL})}}"
+APP_FILE_VERSION="${APP_FILE_VERSION:-${FILE_VER}${RELEASE_SUFFIX}}"
+OUT_FILE="${OUT_FILE:-${DIST_DIR}/OpenSCADA-${APP_FILE_VERSION}-win64-setup.exe}"
 
 mkdir -p "${DIST_DIR}" "$(dirname "${OUT_FILE}")"
 
@@ -226,6 +233,7 @@ NSIS_ARGS=(
     -INPUTCHARSET UTF8
     -V2
     -DAPP_VERSION="${APP_VERSION}"
+    -DVI_PRODUCT_VERSION="${VI_PRODUCT_VERSION}"
     -DPKG_DIR="${WIN_STAGE_DIR}"
     -DWIN32_DIR="${WIN_SCRIPT_DIR}"
     -DLICENSE_FILE="${WIN_LICENSE_FILE}"
