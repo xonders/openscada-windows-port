@@ -2,6 +2,7 @@
 
 Українською | **[English](README.md)**
 
+[![Download](https://img.shields.io/github/v/release/xonders/openscada-windows-port?label=download&color=brightgreen)](https://github.com/xonders/openscada-windows-port/releases/latest)
 ![OpenSCADA](https://img.shields.io/badge/OpenSCADA-0.9.9--5%20LTS-009688)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows)
 ![Toolchain](https://img.shields.io/badge/toolchain-MSYS2%20UCRT64%20%7C%20MinGW--w64%20%7C%20Qt5-41CD52)
@@ -11,6 +12,20 @@
 Неофіційний нативний **64-бітний Windows-порт** системи **[OpenSCADA 0.9.9-5 LTS](http://oscada.org)** (актуальний реліз із довготривалою підтримкою — Long-Term Support; оригінальний розробник — Роман Савоченко), зібраний за допомогою MSYS2 UCRT64 / MinGW-w64 GCC та Qt5.
 
 > **Мета проєкту:** запуск OpenSCADA напряму у Windows без WSL, Cygwin або встановленого MSYS2 — як у вигляді портативної теки, так і через інсталятор NSIS.
+
+---
+
+## Завантаження та встановлення
+
+- **Інсталятор (64-bit Windows, ~47.5 MB):** [OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe](https://github.com/xonders/openscada-windows-port/releases/download/v0.9.9-5-LTS-beta2/OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe)
+- **Усі релізи, опис змін і `SHA256SUMS.txt`:** [GitHub Releases](https://github.com/xonders/openscada-windows-port/releases/latest)
+
+Єдиний інсталятор дозволяє обрати один із трьох режимів:
+- **Повна версія (усі 30 модулів)** — повний комплект Qt + Web + DAQ + БД + архіви + `busybox-w32` + MIB-файли Net-SNMP.
+- **Клієнт віддалених станцій** — легкий клієнт (`QTStarter`, `QTCfg`, `Vision`, `SQLite`, `Transport.SSL` + OpenSSL).
+- **Вибіркова** — індивідуальний вибір модулів із автоматичним підключенням логічних і runtime DLL залежностей.
+
+Проєкти користувача в `%USERPROFILE%\.openscada\` зберігаються під час оновлення та видалення.
 
 ---
 

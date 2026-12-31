@@ -2,6 +2,7 @@
 
 **[Українською](README.uk.md)** | English
 
+[![Download](https://img.shields.io/github/v/release/xonders/openscada-windows-port?label=download&color=brightgreen)](https://github.com/xonders/openscada-windows-port/releases/latest)
 ![OpenSCADA](https://img.shields.io/badge/OpenSCADA-0.9.9--5%20LTS-009688)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows)
 ![Toolchain](https://img.shields.io/badge/toolchain-MSYS2%20UCRT64%20%7C%20MinGW--w64%20%7C%20Qt5-41CD52)
@@ -11,6 +12,20 @@
 Unofficial native **64-bit Windows** port of **[OpenSCADA 0.9.9-5 LTS](http://oscada.org)** (latest Long-Term Support release, originally developed for Linux by Roman Savochenko), built with MSYS2 UCRT64 / MinGW-w64 GCC and Qt5.
 
 > **Goal:** Run OpenSCADA natively on Windows without WSL, Cygwin, or MSYS2 runtime dependencies — both as a standalone portable folder and via an NSIS installer.
+
+---
+
+## Download & Install
+
+- **Installer (64-bit Windows, ~47.5 MB):** [OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe](https://github.com/xonders/openscada-windows-port/releases/download/v0.9.9-5-LTS-beta2/OpenSCADA-0.9.9-5-LTS-beta2-win64-setup.exe)
+- **All releases, release notes & `SHA256SUMS.txt`:** [GitHub Releases](https://github.com/xonders/openscada-windows-port/releases/latest)
+
+The single unified installer lets you choose one of three modes:
+- **Full (all 30 modules)** — complete desktop, web, DAQ, DB, archive, `busybox-w32`, and Net-SNMP MIBs bundle.
+- **Remote Client** — lightweight workstation client (`QTStarter`, `QTCfg`, `Vision`, `SQLite`, `Transport.SSL` + OpenSSL).
+- **Custom** — per-module selection with automatic logical and runtime DLL dependencies.
+
+User projects in `%USERPROFILE%\.openscada\` are preserved across upgrades and uninstall.
 
 ---
 
