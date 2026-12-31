@@ -236,9 +236,16 @@ AX_MOD_DB_EN(FireBird, [disable or enable[=incl] compilation module DB.FireBird]
 AX_MOD_DB_EN(DBF, [disable or enable[=incl] compilation module DB.DBF], disable, incl)
 AX_MOD_DB_EN(DBGate, [disable or enable[=incl] compilation module DB.DBF], disable, incl)
 AX_MOD_DB_EN(ODBC, [disable or enable[=incl] compilation module DB.ODBC], enable, incl, [
-    AX_LIB_IODBC(1)
-    if test "$found_iodbc" != "yes"; then
-	AC_MSG_ERROR([DB.ODBC: iODBC developing resources aren't found. Install or check the iODBC development package!]);
+    if test "x$os_win32" = "xyes"; then
+	IODBC_CFLAGS=""
+	IODBC_LDFLAGS="-lodbc32"
+	AC_SUBST(IODBC_CFLAGS)
+	AC_SUBST(IODBC_LDFLAGS)
+    else
+	AX_LIB_IODBC(1)
+	if test "$found_iodbc" != "yes"; then
+	    AC_MSG_ERROR([DB.ODBC: iODBC developing resources aren't found. Install or check the iODBC development package!]);
+	fi
     fi
 ])
 AX_MOD_DB_EN(LDAP, [disable or enable[=incl] compilation module DB.LDAP], enable, incl, [

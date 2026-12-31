@@ -6,15 +6,16 @@ noinst_LTLIBRARIES = bd_ODBC.la
 bd_ODBC_la_CXXFLAGS = -DMOD_INCL -fpic
 bd_ODBC_la_LIBTOOLFLAGS = --tag=disable-shared
 bd_ODBC_la_LDFLAGS = -module
+bd_ODBC_la_LIBADD  = $(IODBC_LDFLAGS)
 else
 oscd_modul_LTLIBRARIES = bd_ODBC.la
 bd_ODBC_la_CXXFLAGS =
 bd_ODBC_la_LIBTOOLFLAGS = --tag=disable-static
-bd_ODBC_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+bd_ODBC_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+bd_ODBC_la_LIBADD  = $(LIB_MOD) $(IODBC_LDFLAGS)
 endif
 
 bd_ODBC_la_CXXFLAGS += $(IODBC_CFLAGS)
-bd_ODBC_la_LDFLAGS += $(IODBC_LDFLAGS)
 bd_ODBC_la_SOURCES = odbc.cpp
 
 

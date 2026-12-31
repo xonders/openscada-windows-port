@@ -18,10 +18,21 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+#endif
 #include <sql.h>
 #include <sqlext.h>
 #include <sqlucode.h>
+#ifndef _WIN32
 #include <iodbcext.h>
+#endif
 
 #include <tsys.h>
 #include <tmess.h>
@@ -187,7 +198,9 @@ void MBD::enable( )
 #endif
 
 	//Set the application name
+#ifdef SQL_APPLICATION_NAME
 	SQLSetConnectOption(hdbc, SQL_APPLICATION_NAME, (SQLULEN)PACKAGE_NAME ".BD." MOD_ID);
+#endif
 
 	//The version number of the driver manager
 	SQLTCHAR driverInfo[255];
