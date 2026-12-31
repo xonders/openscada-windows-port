@@ -10,8 +10,17 @@ BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build-win32}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist-win32}"
 PKG_DIR="${PKG_DIR:-${DIST_DIR}/OpenSCADA-Client}"
 NETSNMP_MIBS_DIR="${NETSNMP_MIBS_DIR:-${BUILD_DIR}/deps/netsnmp/share/snmp/mibs}"
+PROFILE="${PROFILE:-full}"
 STRIP_BINARIES="${STRIP_BINARIES:-1}"
 OVERWRITE_CONFIG="${OVERWRITE_CONFIG:-0}"
+
+case "${PROFILE}" in
+    full|client) ;;
+    *)
+        echo "ERROR: Unknown PROFILE='${PROFILE}'. Expected 'full' or 'client'." >&2
+        exit 1
+        ;;
+esac
 
 if [[ "${MSYSTEM:-}" != "UCRT64" ]]; then
     echo "WARNING: Expected MSYSTEM=UCRT64 (got '${MSYSTEM:-unset}')."
@@ -31,15 +40,32 @@ fi
 rm -rf "${PKG_DIR}"
 mkdir -p "${PKG_DIR}/modules" "${PKG_DIR}/icons" "${PKG_DIR}/locale"
 
-echo "==> Copying OpenSCADA binaries and modules"
+echo "==> Copying OpenSCADA binaries and modules (profile: ${PROFILE})"
 cp -f "${DIST_DIR}/bin/openscada.exe" "${PKG_DIR}/"
 if [[ -f "${DIST_DIR}/bin/openscada_con.exe" ]]; then
     cp -f "${DIST_DIR}/bin/openscada_con.exe" "${PKG_DIR}/"
 fi
 cp -f "${DIST_DIR}/bin/liboscada.dll" "${PKG_DIR}/"
-cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
-if [[ -f "${SCRIPT_DIR}/busybox.exe" ]]; then
-    cp -f "${SCRIPT_DIR}/busybox.exe" "${PKG_DIR}/busybox.exe"
+if [[ "${PROFILE}" == "client" ]]; then
+    CLIENT_MODS=(
+        bd_SQLite.dll
+        tr_SSL.dll
+        ui_QTStarter.dll
+        ui_QTCfg.dll
+        ui_Vision.dll
+    )
+    for mod in "${CLIENT_MODS[@]}"; do
+        if [[ ! -f "${DIST_DIR}/lib/openscada/${mod}" ]]; then
+            echo "ERROR: Required client module not found: ${DIST_DIR}/lib/openscada/${mod}" >&2
+            exit 1
+        fi
+        cp -f "${DIST_DIR}/lib/openscada/${mod}" "${PKG_DIR}/modules/"
+    done
+else
+    cp -f "${DIST_DIR}/lib/openscada/"*.dll "${PKG_DIR}/modules/"
+    if [[ -f "${SCRIPT_DIR}/busybox.exe" ]]; then
+        cp -f "${SCRIPT_DIR}/busybox.exe" "${PKG_DIR}/busybox.exe"
+    fi
 fi
 
 echo "==> Copying client configuration, project template, icons, and localizations"
@@ -49,8 +75,14 @@ if [[ -n "${SAVED_CFG}" ]]; then
 else
     cp -f "${SCRIPT_DIR}/oscada_client.xml" "${PKG_DIR}/oscada.xml"
 fi
-if [[ -f "${SCRIPT_DIR}/oscada_start.xml" ]]; then
-    cp -f "${SCRIPT_DIR}/oscada_start.xml" "${PKG_DIR}/oscada_start.xml"
+if [[ "${PROFILE}" == "client" ]]; then
+    if [[ -f "${SCRIPT_DIR}/oscada_start_client.xml" ]]; then
+        cp -f "${SCRIPT_DIR}/oscada_start_client.xml" "${PKG_DIR}/oscada_start.xml"
+    fi
+else
+    if [[ -f "${SCRIPT_DIR}/oscada_start.xml" ]]; then
+        cp -f "${SCRIPT_DIR}/oscada_start.xml" "${PKG_DIR}/oscada_start.xml"
+    fi
 fi
 
 if [[ -d "${ROOT_DIR}/data/icons" ]]; then
@@ -61,10 +93,33 @@ if [[ -f "${ROOT_DIR}/data/openscada.png" ]]; then
 fi
 
 if [[ -d "${DIST_DIR}/share/locale" ]]; then
-    cp -rf "${DIST_DIR}/share/locale/"* "${PKG_DIR}/locale/"
+    if [[ "${PROFILE}" == "client" ]]; then
+        CLIENT_DOMAINS=(
+            openscada.mo
+            oscd_Sockets.mo
+            oscd_SelfSystem.mo
+            oscd_SQLite.mo
+            oscd_SSL.mo
+            oscd_QTStarter.mo
+            oscd_QTCfg.mo
+            oscd_Vision.mo
+        )
+        for lang_dir in "${DIST_DIR}/share/locale/"*; do
+            [[ -d "${lang_dir}/LC_MESSAGES" ]] || continue
+            lang="$(basename "${lang_dir}")"
+            mkdir -p "${PKG_DIR}/locale/${lang}/LC_MESSAGES"
+            for mo in "${CLIENT_DOMAINS[@]}"; do
+                if [[ -f "${lang_dir}/LC_MESSAGES/${mo}" ]]; then
+                    cp -f "${lang_dir}/LC_MESSAGES/${mo}" "${PKG_DIR}/locale/${lang}/LC_MESSAGES/"
+                fi
+            done
+        done
+    else
+        cp -rf "${DIST_DIR}/share/locale/"* "${PKG_DIR}/locale/"
+    fi
 fi
 
-if [[ -d "${NETSNMP_MIBS_DIR}" ]]; then
+if [[ "${PROFILE}" == "full" ]] && [[ -d "${NETSNMP_MIBS_DIR}" ]]; then
     echo "==> Copying Net-SNMP MIB files"
     mkdir -p "${PKG_DIR}/mibs"
     cp -f "${NETSNMP_MIBS_DIR}/"*.txt "${PKG_DIR}/mibs/" 2>/dev/null || true
