@@ -5,25 +5,26 @@ noinst_LTLIBRARIES = ui_WebCfgD.la
 ui_WebCfgD_la_CXXFLAGS = -DMOD_INCL -fpic
 ui_WebCfgD_la_LIBTOOLFLAGS = --tag=disable-shared
 ui_WebCfgD_la_LDFLAGS = -module
+ui_WebCfgD_la_LIBADD  = $(gdlib_LIBS)
 else
 oscd_modul_LTLIBRARIES = ui_WebCfgD.la
 ui_WebCfgD_la_CXXFLAGS =
 ui_WebCfgD_la_LIBTOOLFLAGS = --tag=disable-static
-ui_WebCfgD_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+ui_WebCfgD_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+ui_WebCfgD_la_LIBADD  = $(LIB_MOD) $(gdlib_LIBS)
 endif
 
 ui_WebCfgD_la_CXXFLAGS += $(gdlib_CFLAGS)
-ui_WebCfgD_la_LDFLAGS += $(gdlib_LIBS)
 ui_WebCfgD_la_SOURCES = web_cfg.cpp VCAjs.cpp VCAhtml.cpp
 
 VCAjs.cpp: WebCfgDVCA.js
 	@cp $< $@; \
-	sed -i -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^\(.*\)$$/   "\1\\n"/' -e "1 i const char *`echo $< | sed 's/\./_/g'`=" $@; \
+	sed -i -e 's/\r$$//' -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^\(.*\)$$/   "\1\\n"/' -e "1 i const char *`basename $< | sed 's/\./_/g'`=" $@; \
 	echo ";" >> $@
 
 VCAhtml.cpp: WebCfgDVCA.html
 	@cp $< $@; \
-	sed -i -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^\(.*\)$$/   "\1\\n"/' -e "1 i const char *`echo $< | sed 's/\./_/g'`=" $@; \
+	sed -i -e 's/\r$$//' -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^\(.*\)$$/   "\1\\n"/' -e "1 i const char *`basename $< | sed 's/\./_/g'`=" $@; \
 	echo ";" >> $@
 
 #	@lc=`cat $< | wc -l`; let lc=lc+1; \

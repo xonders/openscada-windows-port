@@ -8,7 +8,8 @@ ui_WebUser_la_LDFLAGS = -module
 else
 oscd_modul_LTLIBRARIES = ui_WebUser.la
 ui_WebUser_la_LIBTOOLFLAGS = --tag=disable-static
-ui_WebUser_la_LDFLAGS = -module -avoid-version $(LIB_MOD)
+ui_WebUser_la_LDFLAGS = -module -avoid-version $(LIB_MOD_LDFLAGS)
+ui_WebUser_la_LIBADD  = $(LIB_MOD)
 endif
 
 ui_WebUser_la_SOURCES = web_user.cpp
