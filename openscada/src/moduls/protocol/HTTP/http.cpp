@@ -21,6 +21,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#ifndef O_BINARY
+# define O_BINARY 0
+#endif
 #include <string.h>
 #include <errno.h>
 
@@ -218,10 +221,10 @@ TVariant TProtIn::objFuncCall( const string &iid, vector<TVariant> &prms, const 
 	string answer;
 	if(httpattrs.find("Content-Type: text/html") != string::npos) {
 	    int hd = -1;
-	    if(forceTmpl.size() && lang.size())		hd = ::open((forceTmpl+"_"+lang+forceTmplExt).c_str(), O_RDONLY);
-	    if(hd < 0 && forceTmpl.size())		hd = ::open((forceTmpl+forceTmplExt).c_str(), O_RDONLY);
-	    if(hd < 0 && cTmpl.size() && lang.size())	hd = ::open((cTmpl+"_"+lang+cTmplExt).c_str(), O_RDONLY);
-	    if(hd < 0 && cTmpl.size())			hd = ::open((cTmpl+cTmplExt).c_str(), O_RDONLY);
+	    if(forceTmpl.size() && lang.size())		hd = ::open((forceTmpl+"_"+lang+forceTmplExt).c_str(), O_RDONLY|O_BINARY);
+	    if(hd < 0 && forceTmpl.size())		hd = ::open((forceTmpl+forceTmplExt).c_str(), O_RDONLY|O_BINARY);
+	    if(hd < 0 && cTmpl.size() && lang.size())	hd = ::open((cTmpl+"_"+lang+cTmplExt).c_str(), O_RDONLY|O_BINARY);
+	    if(hd < 0 && cTmpl.size())			hd = ::open((cTmpl+cTmplExt).c_str(), O_RDONLY|O_BINARY);
 	    if(hd >= 0) {
 		char buf[prmStrBuf_SZ];
 		for(int len = 0; (len=read(hd,buf,sizeof(buf))) > 0; ) answer.append(buf, len);
@@ -921,8 +924,8 @@ bool TProtIn::mess( const string &reqst, string &answer )
 		int hd = -1;
 		//Open file
 		size_t tmplDirPos = mod->tmpl().rfind("/");
-		if((tmplDirPos != string::npos && (hd=open((mod->tmpl().substr(0,tmplDirPos)+uris).c_str(),O_RDONLY)) >= 0) ||
-			(hd=open(("./"+uris).c_str(),O_RDONLY)) >= 0) {	//From current folder
+		if((tmplDirPos != string::npos && (hd=open((mod->tmpl().substr(0,tmplDirPos)+uris).c_str(),O_RDONLY|O_BINARY)) >= 0) ||
+			(hd=open(("./"+uris).c_str(),O_RDONLY|O_BINARY)) >= 0) {	//From current folder
 		    answer.clear();
 		    char buf[prmStrBuf_SZ];
 		    for(int len = 0; (len=read(hd,buf,sizeof(buf))) > 0; ) answer.append(buf,len);
