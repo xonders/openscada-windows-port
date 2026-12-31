@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Out-of-tree build script for OpenSCADA Windows (MSYS2 UCRT64)
-# Stage 4 scope: Core + Sockets + SelfSystem + SSL + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + FSArch + Special
+# Stage 5 scope: Core + Sockets + SelfSystem + SSL + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + System + FSArch + Special
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -38,6 +38,8 @@ cd "${BUILD_DIR}"
 
 if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
     echo "==> Configuring OpenSCADA (Qt Client + BD.SQLite + SSL + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + FSArch + Special)"
+    ac_cv_func_malloc_0_nonnull=yes \
+    ac_cv_func_realloc_0_nonnull=yes \
     CPPFLAGS="-I${NETSNMP_DIR}/include${CPPFLAGS:+ ${CPPFLAGS}}" \
     LDFLAGS="-L${NETSNMP_DIR}/lib${LDFLAGS:+ ${LDFLAGS}}" \
     "${SRC_DIR}/configure" \
@@ -55,6 +57,7 @@ if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
         --enable-LogicLev \
         --enable-OPC_UA \
         --enable-SNMP \
+        --enable-System \
         --enable-VCAEngine \
         --enable-FLibSYS \
         --enable-FLibMath \
