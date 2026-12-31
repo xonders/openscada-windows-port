@@ -24,9 +24,10 @@ mingw-w64-ucrt-x86_64-sqlite3
 mingw-w64-ucrt-x86_64-postgresql
 mingw-w64-ucrt-x86_64-libmariadbclient
 
-# Crypto & FFT libraries (FLibSYS, Vision)
+# Crypto, graphics & FFT libraries (FLibSYS, Vision, WebCfgD, WebVision)
 mingw-w64-ucrt-x86_64-openssl
 mingw-w64-ucrt-x86_64-fftw
+mingw-w64-ucrt-x86_64-libgd
 
 # Qt5 UI (QTStarter, QTCfg, Vision + SVG graphics plugin)
 mingw-w64-ucrt-x86_64-qt5-base

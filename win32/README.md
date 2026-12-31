@@ -31,7 +31,7 @@ pacman -Syu --noconfirm
 pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 ```
 
-## Building (Qt Client + DBs + Archives + SSL + VCAEngine + DAQ + Special)
+## Building (Qt Client + Web UI + HTTP + UserProtocol + DBs + Archives + SSL + VCAEngine + DAQ + Special)
 From the **MSYS2 UCRT64** shell:
 ```bash
 ./win32/build.sh
@@ -47,10 +47,10 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) 
 - `openscada.exe` (Windows GUI subsystem — launches with no console window)
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
-- `modules/` (`arh_DBArch.dll`, `arh_FSArch.dll`, `bd_DBF.dll`, `bd_DBGate.dll`, `bd_MySQL.dll`, `bd_ODBC.dll`, `bd_PostgreSQL.dll`, `bd_SQLite.dll`, `daq_DAQGate.dll`, `daq_JavaLikeCalc.dll`, `daq_LogicLev.dll`, `daq_ModBus.dll`, `daq_OPC_UA.dll`, `daq_SNMP.dll`, `daq_System.dll`, `spec_FLibComplex1.dll`, `spec_FLibMath.dll`, `spec_FLibSYS.dll`, `spec_SystemTests.dll`, `tr_SSL.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_VCAEngine.dll`, `ui_Vision.dll`)
+- `modules/` (`arh_DBArch.dll`, `arh_FSArch.dll`, `bd_DBF.dll`, `bd_DBGate.dll`, `bd_MySQL.dll`, `bd_ODBC.dll`, `bd_PostgreSQL.dll`, `bd_SQLite.dll`, `daq_DAQGate.dll`, `daq_JavaLikeCalc.dll`, `daq_LogicLev.dll`, `daq_ModBus.dll`, `daq_OPC_UA.dll`, `daq_SNMP.dll`, `daq_System.dll`, `prot_HTTP.dll`, `prot_UserProtocol.dll`, `spec_FLibComplex1.dll`, `spec_FLibMath.dll`, `spec_FLibSYS.dll`, `spec_SystemTests.dll`, `tr_SSL.dll`, `ui_QTStarter.dll`, `ui_QTCfg.dll`, `ui_VCAEngine.dll`, `ui_Vision.dll`, `ui_WebCfg.dll`, `ui_WebCfgD.dll`, `ui_WebUser.dll`, `ui_WebVision.dll`)
 - `mibs/` (standard Net-SNMP MIB `.txt` files loaded automatically by `DAQ.SNMP`)
 - `busybox.exe` (busybox-w32 64-bit UTF-8, GPLv2 — provides POSIX `sh` and core Unix applets for `Special.FLibSYS.sysCall`, executed silently via `CREATE_NO_WINDOW`)
-- Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), PostgreSQL (`libpq.dll`), MariaDB/MySQL (`libmariadb.dll`), OpenSSL (`libssl-4-x64.dll`, `libcrypto-4-x64.dll`), FFTW3 (`libfftw3-3.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf` (`DB.ODBC` uses Windows built-in `odbc32.dll`)
+- Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), PostgreSQL (`libpq.dll`), MariaDB/MySQL (`libmariadb.dll`), GD (`libgd.dll`), OpenSSL (`libssl-4-x64.dll`, `libcrypto-4-x64.dll`), FFTW3 (`libfftw3-3.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf` (`DB.ODBC` uses Windows built-in `odbc32.dll`)
 - `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Out-of-tree build script for OpenSCADA Windows (MSYS2 UCRT64)
-# Stage 6 scope: Core + Sockets + SelfSystem + SSL + DBs (SQLite/DBF/DBGate/ODBC/PostgreSQL/MySQL) + Archives (FSArch/DBArch) + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + System + Special
+# Stage 7 scope: Core + Sockets + SelfSystem + SSL + HTTP + UserProtocol + DBs + Archives + Qt UI + Web UI + VCAEngine + DAQ + Special
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -72,10 +72,16 @@ if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
         --enable-Sockets=incl \
         --enable-SSL \
         --enable-SelfSystem=incl \
+        --enable-HTTP \
+        --enable-UserProtocol \
         --with-qt5=yes \
         --enable-QTStarter \
         --enable-QTCfg \
         --enable-Vision \
+        --enable-WebCfg \
+        --enable-WebCfgD \
+        --enable-WebUser \
+        --enable-WebVision \
         --disable-QtWebEngine \
         --disable-QtMultimediaEngine
 fi
