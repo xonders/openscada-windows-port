@@ -18,7 +18,9 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#ifndef _WIN32
 #include <sys/ioctl.h>
+#endif
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -47,6 +49,12 @@ HddSmart::~HddSmart( )	{ }
 
 void HddSmart::getVal( TMdPrm *prm )
 {
+#ifdef _WIN32
+    if(!prm->daErr.getVal().size()) {
+	prm->setEval();
+	prm->daErr = _("10:Device is not available.");
+    }
+#else
     char buf[256];
     TRegExp stdRE(stdRE_str), logRE(logRE_str), replRE(",", "g");
 
@@ -118,10 +126,12 @@ void HddSmart::getVal( TMdPrm *prm )
 	prm->setEval();
 	prm->daErr = _("10:Device is not available.");
     }
+#endif
 }
 
 void HddSmart::dList( vector<string> &list, TMdPrm *prm )
 {
+#ifndef _WIN32
     int major, minor;
     char name[11];
     char buf[256];
@@ -150,4 +160,5 @@ void HddSmart::dList( vector<string> &list, TMdPrm *prm )
     }
     if(fclose(f) != 0)
 	mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
 }

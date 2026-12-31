@@ -18,11 +18,13 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#ifndef _WIN32
 #include <sys/times.h>
+#include <dirent.h>
+#endif
 #include <errno.h>
 #include <unistd.h>
 #include <stddef.h>
-#include <dirent.h>
 
 #include <tsys.h>
 
@@ -66,6 +68,12 @@ Sensors::~Sensors( )
 
 void Sensors::getVal( TMdPrm *prm )
 {
+#ifdef _WIN32
+    if(!prm->daErr.getVal().size()) {
+	prm->setEval();
+	prm->daErr = _("10:Device is not available.");
+    }
+#else
     bool devOK = false;
     string	s_id, s_val;
 
@@ -179,10 +187,12 @@ void Sensors::getVal( TMdPrm *prm )
 	prm->setEval();
 	prm->daErr = _("10:Device is not available.");
     }
+#endif
 }
 
 void Sensors::makeActiveDA( TMdContr *aCntr, const string &dIdPref, const string &dNmPref )
 {
+#ifndef _WIN32
     //Early checking for the corresponded parameter presence
     vector<string> pLs;
     aCntr->list(pLs);
@@ -267,19 +277,27 @@ void Sensors::makeActiveDA( TMdContr *aCntr, const string &dIdPref, const string
 
     //Sensor parameter creating
     if(sens_allow) DA::makeActiveDA(aCntr, "Sensors", _("Sensors"));
+#endif
 }
 
 bool Sensors::devChkAccess( const string &file, const string &acs )
 {
+#ifdef _WIN32
+    return false;
+#else
     FILE *f = fopen(TSYS::strMess(DIR_VDEV "%s",file.c_str()).c_str(), acs.c_str());
     bool rez = f;
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
 
     return rez;
+#endif
 }
 
 string Sensors::devRead( const string &file )
 {
+#ifdef _WIN32
+    return EVAL_STR;
+#else
     char buf[256];
     string rez = EVAL_STR;
     FILE *f = fopen(TSYS::strMess(DIR_VDEV "%s",file.c_str()).c_str(), "r");
@@ -291,4 +309,5 @@ string Sensors::devRead( const string &file )
     }
 
     return rez;
+#endif
 }

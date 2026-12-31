@@ -18,7 +18,18 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/times.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+# include <psapi.h>
+#else
+# include <sys/times.h>
+#endif
 #include <errno.h>
 
 #include <tsys.h>
@@ -48,6 +59,39 @@ Mem::~Mem( )	{ }
 
 void Mem::getVal( TMdPrm *prm )
 {
+#ifdef _WIN32
+    MEMORYSTATUSEX ms;
+    ms.dwLength = sizeof(ms);
+    if(GlobalMemoryStatusEx(&ms)) {
+	PERFORMANCE_INFORMATION pi;
+	pi.cb = sizeof(pi);
+	BOOL piOk = GetPerformanceInfo(&pi, sizeof(pi));
+
+	int64_t m_total = (int64_t)(ms.ullTotalPhys / 1024ULL);
+	int64_t m_free  = (int64_t)(ms.ullAvailPhys / 1024ULL);
+	int64_t m_use   = (m_total > m_free) ? (m_total - m_free) : 0;
+	int64_t m_cach  = piOk ? (int64_t)(((uint64_t)pi.SystemCache * pi.PageSize) / 1024ULL) : 0;
+	int64_t sw_total = (ms.ullTotalPageFile > ms.ullTotalPhys) ? (int64_t)((ms.ullTotalPageFile - ms.ullTotalPhys) / 1024ULL) : 0;
+	int64_t commitUsed = (ms.ullTotalPageFile > ms.ullAvailPageFile) ? (int64_t)((ms.ullTotalPageFile - ms.ullAvailPageFile) / 1024ULL) : 0;
+	int64_t sw_use = (commitUsed > m_use) ? (commitUsed - m_use) : 0;
+	if(sw_use > sw_total) sw_use = sw_total;
+	int64_t sw_free = sw_total - sw_use;
+
+	prm->daErr = "";
+	prm->vlAt("free").at().setI(m_free, 0, true);
+	prm->vlAt("total").at().setI(m_total, 0, true);
+	prm->vlAt("use").at().setI(m_use, 0, true);
+	prm->vlAt("buff").at().setI(0, 0, true);
+	prm->vlAt("cache").at().setI(m_cach, 0, true);
+	prm->vlAt("sw_free").at().setI(sw_free, 0, true);
+	prm->vlAt("sw_total").at().setI(sw_total, 0, true);
+	prm->vlAt("sw_use").at().setI(sw_use, 0, true);
+    }
+    else if(!prm->daErr.getVal().size()) {
+	prm->setEval();
+	prm->daErr = _("10:Device is not available.");
+    }
+#else
     int m_total, m_free, m_buff, m_cach, sw_total, sw_free;
     char buf[256];
 
@@ -79,4 +123,5 @@ void Mem::getVal( TMdPrm *prm )
 	prm->setEval();
 	prm->daErr = _("10:Device is not available.");
     }
+#endif
 }

@@ -18,7 +18,18 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/times.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+# include <powrprof.h>
+#else
+# include <sys/times.h>
+#endif
 #include <errno.h>
 
 #include <tsys.h>
@@ -27,6 +38,28 @@
 #include "da_cpu.h"
 
 using namespace SystemCntr;
+
+#ifdef _WIN32
+struct OSCD_SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION {
+    LARGE_INTEGER IdleTime;
+    LARGE_INTEGER KernelTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER DpcTime;
+    LARGE_INTEGER InterruptTime;
+    ULONG InterruptCount;
+};
+
+struct OSCD_PROCESSOR_POWER_INFORMATION {
+    ULONG Number;
+    ULONG MaxMhz;
+    ULONG CurrentMhz;
+    ULONG MhzLimit;
+    ULONG MaxIdleState;
+    ULONG CurrentIdleState;
+};
+
+typedef LONG (WINAPI *OSCD_NtQuerySystemInformationFn)(ULONG, PVOID, ULONG, PULONG);
+#endif
 
 //*************************************************
 //* CPU                                           *
@@ -38,12 +71,148 @@ CPU::~CPU( )	{ }
 void CPU::updGen( bool cntr )
 {
     string tVl, tVl1;
-    FILE *f;
     float SYS_F = 0;
 
     if(!((!contN() && !cntr) || (contN() && cntr))) return;
 
     ResAlloc res(mRes, true);
+
+#ifdef _WIN32
+    unsigned cpuCnt = vmax(1, SYS->nCPU());
+
+    //CPU Load via NtQuerySystemInformation(SystemProcessorPerformanceInformation = 8)
+    if(!fldPresent("load")) {
+	fldAdd(new TFld("load",trS("Load whole, system, user, idle\nIn %"),TFld::Real,TFld::NoWrite));
+	fldAdd(new TFld("sys","",TFld::Real,TFld::NoWrite));
+	fldAdd(new TFld("user","",TFld::Real,TFld::NoWrite));
+	fldAdd(new TFld("idle","",TFld::Real,TFld::NoWrite));
+    }
+
+    static OSCD_NtQuerySystemInformationFn ntQuery =
+	(OSCD_NtQuerySystemInformationFn)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation");
+
+    vector<OSCD_SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION> sppi(cpuCnt);
+    ULONG retLen = 0;
+    bool gotPerCore = ntQuery && (ntQuery(8, sppi.data(), (ULONG)(sppi.size() * sizeof(sppi[0])), &retLen) == 0);
+    unsigned gotCnt = gotPerCore ? (unsigned)(retLen / sizeof(sppi[0])) : 0;
+    if(gotCnt > cpuCnt) gotCnt = cpuCnt;
+
+    if(gotCnt > 0) {
+	while(load.size() < gotCnt + 1) load.push_back(tval());
+	unsigned long long totUser = 0, totSys = 0, totIdle = 0;
+	for(unsigned i = 0; i < gotCnt; ++i) {
+	    unsigned long long idle = (sppi[i].IdleTime.QuadPart > 0) ? (unsigned long long)sppi[i].IdleTime.QuadPart : 0;
+	    unsigned long long kern = (sppi[i].KernelTime.QuadPart > 0) ? (unsigned long long)sppi[i].KernelTime.QuadPart : 0;
+	    unsigned long long sys  = (kern > idle) ? (kern - idle) : 0;
+	    unsigned long long user = (sppi[i].UserTime.QuadPart > 0) ? (unsigned long long)sppi[i].UserTime.QuadPart : 0;
+	    totIdle += idle; totSys += sys; totUser += user;
+	}
+
+	string resLoad, resSys, resUser, resIdle;
+	for(unsigned idx = 0; idx <= gotCnt; ++idx) {
+	    unsigned long long idle, sys, user;
+	    if(idx == 0) { idle = totIdle; sys = totSys; user = totUser; }
+	    else {
+		unsigned i = idx - 1;
+		idle = (sppi[i].IdleTime.QuadPart > 0) ? (unsigned long long)sppi[i].IdleTime.QuadPart : 0;
+		unsigned long long kern = (sppi[i].KernelTime.QuadPart > 0) ? (unsigned long long)sppi[i].KernelTime.QuadPart : 0;
+		sys  = (kern > idle) ? (kern - idle) : 0;
+		user = (sppi[i].UserTime.QuadPart > 0) ? (unsigned long long)sppi[i].UserTime.QuadPart : 0;
+	    }
+	    bool hasPrev = (load[idx].user || load[idx].sys || load[idx].idle);
+	    if(hasPrev) {
+		unsigned long long dUser = (user >= load[idx].user) ? (user - load[idx].user) : 0;
+		unsigned long long dSys  = (sys  >= load[idx].sys)  ? (sys  - load[idx].sys)  : 0;
+		unsigned long long dIdle = (idle >= load[idx].idle) ? (idle - load[idx].idle) : 0;
+		unsigned long long sum = dUser + dSys + dIdle;
+		if(sum > 0) {
+		    resLoad += r2s(100.0 * (double)(dUser + dSys) / (double)sum) + ";";
+		    resSys  += r2s(100.0 * (double)dSys / (double)sum) + ";";
+		    resUser += r2s(100.0 * (double)dUser / (double)sum) + ";";
+		    resIdle += r2s(100.0 * (double)dIdle / (double)sum) + ";";
+		} else {
+		    resLoad += ";"; resSys += ";"; resUser += ";"; resIdle += ";";
+		}
+	    }
+	    load[idx] = tval(user, 0, sys, idle);
+	}
+	if(!resLoad.empty()) {
+	    fldAt(fldId("load")).setReserve(resLoad);
+	    fldAt(fldId("sys")).setReserve(resSys);
+	    fldAt(fldId("user")).setReserve(resUser);
+	    fldAt(fldId("idle")).setReserve(resIdle);
+	}
+    } else {
+	FILETIME ftIdle, ftKernel, ftUser;
+	if(GetSystemTimes(&ftIdle, &ftKernel, &ftUser)) {
+	    if(load.empty()) load.push_back(tval());
+	    unsigned long long idle = ((unsigned long long)ftIdle.dwHighDateTime << 32) | ftIdle.dwLowDateTime;
+	    unsigned long long kern = ((unsigned long long)ftKernel.dwHighDateTime << 32) | ftKernel.dwLowDateTime;
+	    unsigned long long user = ((unsigned long long)ftUser.dwHighDateTime << 32) | ftUser.dwLowDateTime;
+	    unsigned long long sys  = (kern > idle) ? (kern - idle) : 0;
+	    bool hasPrev = (load[0].user || load[0].sys || load[0].idle);
+	    if(hasPrev) {
+		unsigned long long dUser = (user >= load[0].user) ? (user - load[0].user) : 0;
+		unsigned long long dSys  = (sys  >= load[0].sys)  ? (sys  - load[0].sys)  : 0;
+		unsigned long long dIdle = (idle >= load[0].idle) ? (idle - load[0].idle) : 0;
+		unsigned long long sum = dUser + dSys + dIdle;
+		if(sum > 0) {
+		    fldAt(fldId("load")).setReserve(r2s(100.0 * (double)(dUser + dSys) / (double)sum) + ";");
+		    fldAt(fldId("sys")).setReserve(r2s(100.0 * (double)dSys / (double)sum) + ";");
+		    fldAt(fldId("user")).setReserve(r2s(100.0 * (double)dUser / (double)sum) + ";");
+		    fldAt(fldId("idle")).setReserve(r2s(100.0 * (double)dIdle / (double)sum) + ";");
+		}
+	    }
+	    load[0] = tval(user, 0, sys, idle);
+	}
+    }
+
+    //CPU Model and MHz via Registry + CallNtPowerInformation
+    int modelId = -1, mhzId = -1;
+    if(!fldPresent("model")) {
+	modelId = fldAdd(new TFld("model",trS("Model name"),TFld::String,TFld::NoWrite|TVal::DirRead));
+	mhzId = fldAdd(new TFld("MHz",trS("MHz"),TFld::Real,TFld::NoWrite));
+    }
+
+    vector<OSCD_PROCESSOR_POWER_INFORMATION> ppi(cpuCnt);
+    bool gotPpi = (CallNtPowerInformation(ProcessorInformation, NULL, 0, ppi.data(), (ULONG)(ppi.size() * sizeof(ppi[0]))) == 0);
+
+    string models, MHzs;
+    double sumFrq = 0;
+    unsigned frqCnt = 0;
+    for(unsigned cpuN = 0; cpuN < cpuCnt; ++cpuN) {
+	string keyPath = TSYS::strMess("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\%u", cpuN);
+	HKEY hKey = NULL;
+	string nameStr;
+	DWORD regMhz = 0;
+	if(RegOpenKeyExA(HKEY_LOCAL_MACHINE, keyPath.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+	    if(modelId >= 0) {
+		char nbuf[256] = {0};
+		DWORD nsz = sizeof(nbuf) - 1, tp = 0;
+		if(RegQueryValueExA(hKey, "ProcessorNameString", NULL, &tp, (LPBYTE)nbuf, &nsz) == ERROR_SUCCESS)
+		    nameStr = sTrm(nbuf);
+	    }
+	    DWORD msz = sizeof(regMhz), tp = 0;
+	    if(RegQueryValueExA(hKey, "~MHz", NULL, &tp, (LPBYTE)&regMhz, &msz) != ERROR_SUCCESS) regMhz = 0;
+	    RegCloseKey(hKey);
+	}
+	if(modelId >= 0) models += nameStr + "\n";
+
+	double curMhz = (gotPpi && ppi[cpuN].CurrentMhz > 0) ? (double)ppi[cpuN].CurrentMhz : (double)regMhz;
+	MHzs += r2s(curMhz) + "\n";
+	sumFrq += curMhz;
+	frqCnt++;
+    }
+    if(modelId >= 0) fldAt(modelId).setReserve(models);
+    if(frqCnt > 0) {
+	double avgFrq = sumFrq / frqCnt;
+	MHzs += r2s(avgFrq) + "\n";
+	if(mhzId >= 0 || (mhzId = fldId("MHz", true)) != fldSize())
+	    fldAt(mhzId).setReserve(MHzs);
+	if(!SYS_F) SYS_F = (float)avgFrq;
+    }
+#else
+    FILE *f;
 
     //CPU Load
     if((f=fopen("/proc/stat","r"))) {
@@ -240,6 +409,7 @@ void CPU::updGen( bool cntr )
 	    if(!SYS_F) SYS_F = sumFrq/cpuCnt;
 	}
     }
+#endif
 
 #if defined (__i386__) || defined (__x86_64__)
     //RDTSC of x86
@@ -255,7 +425,7 @@ void CPU::updGen( bool cntr )
 
 	int64_t rdtsc_ = ((uint64_t)cnth<<32)+cntl;
 	time_t  rdtscTm_ = time(NULL);
-	if(rdtsc) fldAt(rdtscID).setReserve((tVl=r2s(1e-6*double(rdtsc_-rdtsc)/(rdtscTm_-rdtscTm))));
+	if(rdtsc && rdtscTm_ > rdtscTm) fldAt(rdtscID).setReserve((tVl=r2s(1e-6*double(rdtsc_-rdtsc)/(rdtscTm_-rdtscTm))));
 	rdtsc = rdtsc_; rdtscTm = rdtscTm_;
 
 	if(!SYS_F) SYS_F = s2ll(tVl);
@@ -322,6 +492,7 @@ void CPU::vlGet( TMdPrm *prm, TVal &val )
 
 void CPU::vlSet( TMdPrm *prm, TVal &vo, const TVariant &vl, const TVariant &pvl )
 {
+#ifndef _WIN32
     FILE *f = NULL;
     string trg = prm->cfg("SUBT").getS();
 
@@ -335,6 +506,7 @@ void CPU::vlSet( TMdPrm *prm, TVal &vo, const TVariant &vl, const TVariant &pvl 
 
 	if(f && fclose(f) != 0) mess_warning(prm->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
     }
+#endif
 }
 
 void CPU::dList( vector<string> &list, TMdPrm *prm )
@@ -347,15 +519,22 @@ void CPU::dList( vector<string> &list, TMdPrm *prm )
 
 bool CPU::devChkAccess( int cpuN, const string &file, const string &acs )
 {
+#ifdef _WIN32
+    return false;
+#else
     FILE *f = fopen(TSYS::strMess("/sys/devices/system/cpu/cpu%d/cpufreq/%s",cpuN,file.c_str()).c_str(), acs.c_str());
     bool rez = f;
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
 
     return rez;
+#endif
 }
 
 string CPU::devRead( int cpuN, const string &file )
 {
+#ifdef _WIN32
+    return EVAL_STR;
+#else
     char buf[256];
 
     FILE *f = fopen(TSYS::strMess("/sys/devices/system/cpu/cpu%d/cpufreq/%s",cpuN,file.c_str()).c_str(), "r");
@@ -363,4 +542,5 @@ string CPU::devRead( int cpuN, const string &file )
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
 
     return rez;
+#endif
 }

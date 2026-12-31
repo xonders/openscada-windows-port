@@ -18,10 +18,22 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+# include <tlhelp32.h>
+# include <psapi.h>
+#else
+# include <dirent.h>
+#endif
 #include <unistd.h>
 #include <stddef.h>
 #include <errno.h>
-#include <dirent.h>
 #include <algorithm>
 
 #include <tsys.h>
@@ -30,6 +42,18 @@
 #include "da_proc.h"
 
 using namespace SystemCntr;
+
+#ifdef _WIN32
+static inline string prcWideToUtf8( const WCHAR *ws )
+{
+    if(!ws || !*ws) return "";
+    int need = WideCharToMultiByte(CP_UTF8, 0, ws, -1, NULL, 0, NULL, NULL);
+    if(need <= 1) return "";
+    string out(need - 1, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, ws, -1, &out[0], need, NULL, NULL);
+    return out;
+}
+#endif
 
 //*************************************************
 //* Proc                                           *
@@ -92,14 +116,119 @@ void Proc::cfgChange( TMdPrm *prm, TCfg &co, const TVariant &pc )
 
 void Proc::getVal( TMdPrm *prm )
 {
+    string prcTmpl = prm->cfg("SUBT").getS(), pNm;
+    tval *tv = (tval*)prm->daData;
+#ifdef _WIN32
+    map<string, int64_t> rdSum;
+    double userLoadSum = 0, sysLoadSum = 0;
+    bool hasLoad = false;
+
+    // Build PID -> thread count map (also used to refresh prcCache when needed)
+    map<int, DWORD> thrMap;
+    bool needCache = (prcTmpl.empty() ? false : (prcTmpl != SELF_PROC && (tv->tmUpd == 0 || (SYS->sysTm()-tv->tmUpd) > PIDS_CACHE_UPD_TM)));
+    if(prcTmpl.empty()) { tv->tmUpd = 0; tv->prcCache.clear(); }
+    else if(prcTmpl == SELF_PROC && tv->tmUpd == 0) {
+	tv->prcCache.clear();
+	tv->tmUpd = SYS->sysTm();
+	tv->prcCache.push_back((int)GetCurrentProcessId());
+    }
+
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if(hSnap != INVALID_HANDLE_VALUE) {
+	if(needCache) { tv->prcCache.clear(); tv->tmUpd = SYS->sysTm(); }
+	bool isRE = (prcTmpl.size() >= 2 && prcTmpl[0] == '/' && prcTmpl[prcTmpl.size()-1] == '/');
+	PROCESSENTRY32W pe;
+	pe.dwSize = sizeof(pe);
+	if(Process32FirstW(hSnap, &pe)) {
+	    do {
+		thrMap[(int)pe.th32ProcessID] = pe.cntThreads;
+		if(needCache) {
+		    string exeNm = prcWideToUtf8(pe.szExeFile);
+		    if((!isRE && _stricmp(exeNm.c_str(), prcTmpl.c_str()) == 0) ||
+		       (isRE && TRegExp(prcTmpl.substr(1, prcTmpl.size() - 2)).test(exeNm)))
+			tv->prcCache.push_back((int)pe.th32ProcessID);
+		}
+	    } while(Process32NextW(hSnap, &pe));
+	}
+	CloseHandle(hSnap);
+    }
+
+    int64_t tmCur = TSYS::curTime(CLOCK_MONOTONIC),
+	    tmDiffCentMs = (tv->tmRd > 0) ? (tmCur - tv->tmRd) / 10000 : 0;
+
+    DWORD selfPid = GetCurrentProcessId();
+    rdSum["Processes"] = (int64_t)tv->prcCache.size();
+    for(unsigned iPid = 0; iPid < tv->prcCache.size(); ++iPid) {
+	int pid = tv->prcCache[iPid];
+	map<int, DWORD>::iterator itT = thrMap.find(pid);
+	if(itT != thrMap.end()) rdSum["Threads"] += (int64_t)itT->second;
+
+	bool isSelf = ((DWORD)pid == selfPid);
+	HANDLE hProc = isSelf ? GetCurrentProcess() : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)pid);
+	if(!hProc && !isSelf) hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+	if(!hProc) continue;
+
+	PROCESS_MEMORY_COUNTERS_EX pmc;
+	memset(&pmc, 0, sizeof(pmc));
+	pmc.cb = sizeof(pmc);
+	if(GetProcessMemoryInfo(hProc, (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc))) {
+	    rdSum["VmRSS"]  += (int64_t)(pmc.WorkingSetSize / 1024ULL);
+	    rdSum["VmHWM"]  += (int64_t)(pmc.PeakWorkingSetSize / 1024ULL);
+	    rdSum["VmSize"] += (int64_t)(pmc.PrivateUsage / 1024ULL);
+	    rdSum["VmData"] += (int64_t)(pmc.PrivateUsage / 1024ULL);
+	    rdSum["VmSwap"] += (int64_t)(pmc.PagefileUsage / 1024ULL);
+	    rdSum["VmPeak"] += (int64_t)(pmc.PeakPagefileUsage / 1024ULL);
+	}
+
+	DWORD hCnt = 0;
+	if(GetProcessHandleCount(hProc, &hCnt))
+	    rdSum["FDSize"] += (int64_t)hCnt;
+
+	FILETIME ftCreate, ftExit, ftKernel, ftUser;
+	if(GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel, &ftUser)) {
+	    unsigned long long sysTime  = ((((unsigned long long)ftKernel.dwHighDateTime << 32) | ftKernel.dwLowDateTime) / 100000ULL);
+	    unsigned long long userTime = ((((unsigned long long)ftUser.dwHighDateTime   << 32) | ftUser.dwLowDateTime)   / 100000ULL);
+	    while(iPid >= tv->userTime.size()) tv->userTime.push_back(userTime);
+	    while(iPid >= tv->sysTime.size())  tv->sysTime.push_back(sysTime);
+	    if(tmDiffCentMs > 0) {
+		if(userTime >= tv->userTime[iPid]) userLoadSum += 100.0 * (double)(userTime - tv->userTime[iPid]) / (double)tmDiffCentMs;
+		if(sysTime  >= tv->sysTime[iPid])  sysLoadSum  += 100.0 * (double)(sysTime  - tv->sysTime[iPid])  / (double)tmDiffCentMs;
+		hasLoad = true;
+	    }
+	    tv->userTime[iPid] = userTime;
+	    tv->sysTime[iPid]  = sysTime;
+	}
+
+	if(!isSelf) CloseHandle(hProc);
+    }
+
+    tv->tmRd = tmCur;
+
+    if(hasLoad) {
+	prm->vlAt("UserLoad").at().setR(userLoadSum, 0, true);
+	prm->vlAt("SystemLoad").at().setR(sysLoadSum, 0, true);
+    } else {
+	prm->vlAt("UserLoad").at().setR(EVAL_REAL, 0, true);
+	prm->vlAt("SystemLoad").at().setR(EVAL_REAL, 0, true);
+    }
+
+    for(map<string, int64_t>::iterator iSum = rdSum.begin(); iSum != rdSum.end(); ++iSum)
+	prm->vlAt(iSum->first).at().setI(iSum->second, 0, true);
+
+    for(int iFld = 0; iFld < (int)fldSize(); ++iFld) {
+	pNm = fldAt(iFld).name();
+	if(pNm == "UserLoad" || pNm == "SystemLoad") continue;
+	if(rdSum.find(pNm) == rdSum.end())
+	    prm->vlAt(pNm).at().setI(EVAL_INT, 0, true);
+    }
+#else
     char buf[256];
-    string prcTmpl = prm->cfg("SUBT").getS(), comm, commL, pNm;
+    string comm, commL;
     long tVl;
     map<string, long>	rdSum;
     DIR *IdDir = NULL;
     FILE *f = NULL;
     bool isRE = false;
-    tval *tv = (tval*)prm->daData;
 
     //Processing the PIDs cache
     if(prcTmpl.empty())	tv->tmUpd = 0;
@@ -177,12 +306,28 @@ void Proc::getVal( TMdPrm *prm )
     for(int iFld = 0; iFld < (int)fldSize(); ++iFld)
 	if(rdSum.find((pNm=fldAt(iFld).name())) == rdSum.end())
 	    prm->vlAt(pNm).at().setI(EVAL_INT, 0, true);
+#endif
 }
 
 void Proc::dList( vector<string> &list, TMdPrm *prm )
 {
     list.push_back(SELF_PROC);
 
+#ifdef _WIN32
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if(hSnap != INVALID_HANDLE_VALUE) {
+	PROCESSENTRY32W pe;
+	pe.dwSize = sizeof(pe);
+	if(Process32FirstW(hSnap, &pe)) {
+	    do {
+		string exeNm = prcWideToUtf8(pe.szExeFile);
+		if(!exeNm.empty() && std::find(list.begin(), list.end(), exeNm) == list.end())
+		    list.push_back(exeNm);
+	    } while(Process32NextW(hSnap, &pe));
+	}
+	CloseHandle(hSnap);
+    }
+#else
     string s_val;
     DIR *IdDir = NULL;
     if((IdDir=opendir("/proc"))) {
@@ -195,10 +340,14 @@ void Proc::dList( vector<string> &list, TMdPrm *prm )
 
 	closedir(IdDir);
     }
+#endif
 }
 
 string Proc::devRead( const string &file, bool withZero )
 {
+#ifdef _WIN32
+    return EVAL_STR;
+#else
     string rez = EVAL_STR;
 
     if(withZero) {
@@ -221,4 +370,5 @@ string Proc::devRead( const string &file, bool withZero )
     }
 
     return rez;
+#endif
 }

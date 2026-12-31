@@ -18,12 +18,22 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/times.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+#else
+# include <sys/times.h>
+# include <dirent.h>
+#endif
 #include <sys/stat.h>
 #include <errno.h>
 #include <unistd.h>
 #include <stddef.h>
-#include <dirent.h>
 
 #include <tsys.h>
 
@@ -37,9 +47,50 @@ using namespace SystemCntr;
 //*************************************************
 void Power::getVal( TMdPrm *prm )
 {
+    string trg = prm->cfg("SUBT").getS();
+#ifdef _WIN32
+    SYSTEM_POWER_STATUS sps;
+    if(!GetSystemPowerStatus(&sps)) {
+	prm->setEval();
+	prm->daErr = _("10:Device is not available.");
+	return;
+    }
+    prm->daErr = "";
+    if(trg == "AC") {
+	if(!prm->vlPresent("type")) {
+	    ((TElem*)prm->daData)->fldAdd(new TFld("type",trS("Type"),TFld::String,TFld::NoWrite|TVal::DirRead));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("online",trS("Online"),TFld::Boolean,TFld::NoWrite));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("status",trS("Status"),TFld::String,TFld::NoWrite));
+	}
+	bool acOnline = (sps.ACLineStatus == 1);
+	prm->vlAt("online").at().setB(acOnline, 0, true);
+	prm->vlAt("status").at().setS((sps.ACLineStatus == 255) ? "Unknown" : (acOnline ? "Online" : "Offline"), 0, true);
+    } else {
+	if(!prm->vlPresent("type")) {
+	    ((TElem*)prm->daData)->fldAdd(new TFld("type",trS("Type"),TFld::String,TFld::NoWrite|TVal::DirRead));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("present",trS("Present"),TFld::Boolean,TFld::NoWrite));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("online",trS("Online"),TFld::Boolean,TFld::NoWrite));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("status",trS("Status"),TFld::String,TFld::NoWrite));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("capacity",trS("Capacity"),TFld::Integer,TFld::NoWrite));
+	    ((TElem*)prm->daData)->fldAdd(new TFld("time_to_empty_now",trS("Time to empty now, average"),TFld::Real,TFld::NoWrite));
+	}
+	bool present = (sps.BatteryFlag != 255 && !(sps.BatteryFlag & 128));
+	string st = "Unknown";
+	if(sps.BatteryFlag != 255) {
+	    if(sps.BatteryFlag & 8) st = "Charging";
+	    else if(sps.ACLineStatus == 1 && sps.BatteryLifePercent >= 99) st = "Full";
+	    else if(sps.ACLineStatus == 0) st = "Discharging";
+	    else st = "Not charging";
+	}
+	prm->vlAt("present").at().setB(present, 0, true);
+	prm->vlAt("online").at().setB(sps.ACLineStatus == 1, 0, true);
+	prm->vlAt("status").at().setS(st, 0, true);
+	prm->vlAt("capacity").at().setI((sps.BatteryLifePercent <= 100) ? (int)sps.BatteryLifePercent : EVAL_INT, 0, true);
+	prm->vlAt("time_to_empty_now").at().setR((sps.BatteryLifeTime != (DWORD)-1) ? (double)sps.BatteryLifeTime : EVAL_REAL, 0, true);
+    }
+#else
     const char *lab;
-    string trg = prm->cfg("SUBT").getS(),
-	   pType = devRead(trg,"type"), tVl;
+    string pType = devRead(trg,"type"), tVl;
 
     //Creating the parameters
     if(!prm->vlPresent(lab="type")) {
@@ -162,15 +213,23 @@ void Power::getVal( TMdPrm *prm )
     if(!(vO=prm->vlAt(lab="charge_stop_threshold",true)).freeStat())	vO.at().setS(devRead(trg,lab), 0, true);
     if(!(vO=prm->vlAt(lab="charge_control_start_threshold",true)).freeStat())	vO.at().setS(devRead(trg,lab), 0, true);
     if(!(vO=prm->vlAt(lab="charge_control_end_threshold",true)).freeStat())	vO.at().setS(devRead(trg,lab), 0, true);
+#endif
 }
 
 void Power::vlGet( TMdPrm *prm, TVal &val )
 {
+#ifdef _WIN32
+    if(val.name() == "type")
+	val.setS((prm->cfg("SUBT").getS() == "AC") ? "Mains" : "Battery", 0, true);
+    else val.setS(EVAL_STR, 0, true);
+#else
     val.setS(devRead(prm->cfg("SUBT").getS(),val.name()), 0, true);
+#endif
 }
 
 void Power::vlSet( TMdPrm *prm, TVal &vo, const TVariant &vl, const TVariant &pvl )
 {
+#ifndef _WIN32
     FILE *f = NULL;
     string trg = prm->cfg("SUBT").getS();
 
@@ -181,10 +240,18 @@ void Power::vlSet( TMdPrm *prm, TVal &vo, const TVariant &vl, const TVariant &pv
 	fputs(vl.getS().c_str(), f);
 
     if(f && fclose(f) != 0) mess_warning(prm->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
 }
 
 void Power::dList( vector<string> &list, TMdPrm *prm )
 {
+#ifdef _WIN32
+    SYSTEM_POWER_STATUS sps;
+    if(!GetSystemPowerStatus(&sps)) return;
+    list.push_back("AC");
+    if(sps.BatteryFlag != 255 && !(sps.BatteryFlag & 128))
+	list.push_back("BAT0");
+#else
     DIR *IdDir = opendir(DIR_PS);
     if(IdDir == NULL) return;
 
@@ -195,19 +262,27 @@ void Power::dList( vector<string> &list, TMdPrm *prm )
 
     free(scan_dirent);
     closedir(IdDir);
+#endif
 }
 
 bool Power::devChkAccess( const string &dev, const string &file, const string &acs )
 {
+#ifdef _WIN32
+    return false;
+#else
     FILE *f = fopen(TSYS::strMess(DIR_PS "%s/%s",dev.c_str(),file.c_str()).c_str(), acs.c_str());
     bool rez = f;
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
 
     return rez;
+#endif
 }
 
 string Power::devRead( const string &dev, const string &file )
 {
+#ifdef _WIN32
+    return EVAL_STR;
+#else
     char buf[256];
 
     string rez = EVAL_STR;
@@ -220,4 +295,5 @@ string Power::devRead( const string &dev, const string &file )
     }
 
     return rez;
+#endif
 }

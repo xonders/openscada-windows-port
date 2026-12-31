@@ -18,7 +18,18 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/ioctl.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+# include <winioctl.h>
+#else
+# include <sys/ioctl.h>
+#endif
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -33,6 +44,22 @@
 #define SCSI_MAJOR 8
 
 using namespace SystemCntr;
+
+#ifdef _WIN32
+static bool win32DiskPerf( const string &devPath, double &rdBytes, double &wrBytes )
+{
+    HANDLE h = CreateFileA(devPath.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if(h == INVALID_HANDLE_VALUE) return false;
+    DISK_PERFORMANCE dp;
+    DWORD ret = 0;
+    BOOL ok = DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, NULL, 0, &dp, sizeof(dp), &ret, NULL);
+    CloseHandle(h);
+    if(!ok || ret < sizeof(DISK_PERFORMANCE)) return false;
+    rdBytes = (double)dp.BytesRead.QuadPart;
+    wrBytes = (double)dp.BytesWritten.QuadPart;
+    return true;
+}
+#endif
 
 //*************************************************
 //* HddStat                                       *
@@ -49,13 +76,26 @@ HddStat::~HddStat( )	{ }
 
 void HddStat::getVal( TMdPrm *prm )
 {
-    unsigned long rd, rd1, wr, wr1;
     double rdVl = 0, wrVl = 0;
-    char sc_pat[50], buf[256];
-    FILE *f = NULL;
     bool devOK = false;
 
     string dev = prm->cfg("SUBT").getS();
+#ifdef _WIN32
+    if(!dev.empty()) {
+	string devPath;
+	if(dev.size() == 1 && isalpha((unsigned char)dev[0]))
+	    devPath = string("\\\\.\\") + dev[0] + ":";
+	else if(dev.size() == 2 && isalpha((unsigned char)dev[0]) && dev[1] == ':')
+	    devPath = string("\\\\.\\") + dev;
+	else
+	    devPath = string("\\\\.\\") + dev;
+	devOK = win32DiskPerf(devPath, rdVl, wrVl);
+    }
+#else
+    unsigned long rd, rd1, wr, wr1;
+    char sc_pat[50], buf[256];
+    FILE *f = NULL;
+
     if((f=fopen("/proc/diskstats","r"))) {
 	//major minor name rio rmerge rsect ruse wio wmerge wsect wuse running use aveq
 	//--or for a partition--
@@ -85,6 +125,7 @@ void HddStat::getVal( TMdPrm *prm )
 	if(fclose(f) != 0)
 	    mess_warning(prm->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
     }
+#endif
 
     if(devOK) {
 	prm->daErr = "";
@@ -106,6 +147,22 @@ void HddStat::getVal( TMdPrm *prm )
 
 void HddStat::dList( vector<string> &list, TMdPrm *prm )
 {
+#ifdef _WIN32
+    char buf[512] = {0};
+    DWORD len = GetLogicalDriveStringsA(sizeof(buf) - 1, buf);
+    double rd = 0, wr = 0;
+    for(const char *drv = buf; len > 0 && *drv; drv += strlen(drv) + 1) {
+	if(GetDriveTypeA(drv) != DRIVE_FIXED) continue;
+	string dPath = string("\\\\.\\") + drv[0] + ":";
+	if(win32DiskPerf(dPath, rd, wr))
+	    list.push_back(string(1, drv[0]) + ";" + string(1, drv[0]) + ":");
+    }
+    for(int i = 0; i < 16; ++i) {
+	string pd = string("PhysicalDrive") + i2s(i);
+	if(win32DiskPerf("\\\\.\\" + pd, rd, wr))
+	    list.push_back(pd);
+    }
+#else
     int major, minor;
     char name[11];
     char buf[256];
@@ -118,4 +175,5 @@ void HddStat::dList( vector<string> &list, TMdPrm *prm )
 	list.push_back(name);
     }
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
 }

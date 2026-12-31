@@ -18,7 +18,17 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/times.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+#else
+# include <sys/times.h>
+#endif
 #include <errno.h>
 
 #include <tsys.h>
@@ -47,27 +57,34 @@ UpTime::~UpTime( )	{ }
 
 void UpTime::getVal( TMdPrm *prm )
 {
-    unsigned long val;
+    uint64_t val = 0;
     bool devOK = false;
 
     string trg = prm->cfg("SUBT").getS();
 
     if(trg == "sys") {
+#ifdef _WIN32
+	val = (uint64_t)(GetTickCount64() / 1000ULL);
+	devOK = true;
+#else
 	FILE *f = fopen("/proc/uptime","r");
 	if(f == NULL) return;
-	devOK = (fscanf(f,"%lu",&val) == 1);
+	unsigned long lval = 0;
+	devOK = (fscanf(f,"%lu",&lval) == 1);
+	val = lval;
 	if(fclose(f) != 0)
 	    mess_warning(prm->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
     }
     else { val = time(NULL) - stTm; devOK = true; }
 
     if(devOK) {
 	prm->daErr = "";
-	prm->vlAt("full").at().setI(val, 0, true);
-	prm->vlAt("day").at().setI(val/86400, 0, true);
-	prm->vlAt("hour").at().setI((val%86400)/3600, 0, true);
-	prm->vlAt("min").at().setI(((val%86400)%3600)/60, 0, true);
-	prm->vlAt("sec").at().setI(((val%86400)%3600)%60, 0, true);
+	prm->vlAt("full").at().setI((int64_t)val, 0, true);
+	prm->vlAt("day").at().setI((int64_t)(val/86400), 0, true);
+	prm->vlAt("hour").at().setI((int64_t)((val%86400)/3600), 0, true);
+	prm->vlAt("min").at().setI((int64_t)(((val%86400)%3600)/60), 0, true);
+	prm->vlAt("sec").at().setI((int64_t)(((val%86400)%3600)%60), 0, true);
     }
     else if(!prm->daErr.getVal().size()) {
 	prm->setEval();
@@ -78,7 +95,11 @@ void UpTime::getVal( TMdPrm *prm )
 void UpTime::dList( vector<string> &list, TMdPrm *prm )
 {
     list.push_back(string("stat;")+_("Station"));
+#ifdef _WIN32
+    list.push_back(string("sys;")+_("System"));
+#else
     FILE *f = fopen("/proc/uptime","r");
     if(f) list.push_back(string("sys;")+_("System"));
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
 }

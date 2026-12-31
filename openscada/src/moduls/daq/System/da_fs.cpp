@@ -18,7 +18,17 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#include <sys/vfs.h>
+#ifdef _WIN32
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# include <windows.h>
+#else
+# include <sys/vfs.h>
+#endif
 #include <string.h>
 #include <errno.h>
 
@@ -46,6 +56,25 @@ FS::~FS( )	{ }
 
 void FS::getVal( TMdPrm *prm )
 {
+#ifdef _WIN32
+    ULARGE_INTEGER availBytes, totalBytes, freeBytes;
+    string path = prm->cfg("SUBT").getS();
+    bool mOK = (!path.empty() && GetDiskFreeSpaceExA(path.c_str(), &availBytes, &totalBytes, &freeBytes));
+
+    if(mOK) {
+	prm->daErr = "";
+	prm->vlAt("total").at().setR(1e-9 * (double)totalBytes.QuadPart, 0, true);
+	prm->vlAt("used").at().setR(1e-9 * (double)(totalBytes.QuadPart - freeBytes.QuadPart), 0, true);
+	prm->vlAt("free").at().setR(1e-9 * (double)freeBytes.QuadPart, 0, true);
+	prm->vlAt("totalN").at().setI(EVAL_INT, 0, true);
+	prm->vlAt("usedN").at().setI(EVAL_INT, 0, true);
+	prm->vlAt("freeN").at().setI(EVAL_INT, 0, true);
+    }
+    else if(!prm->daErr.getVal().size()) {
+	prm->setEval();
+	prm->daErr = _("10:Mountpoint isn't available.");
+    }
+#else
     struct statfs	st;
     bool mOK = !statfs(prm->cfg("SUBT").getS().c_str(), &st);
 
@@ -62,10 +91,27 @@ void FS::getVal( TMdPrm *prm )
 	prm->setEval();
 	prm->daErr = _("10:Mountpoint isn't available.");
     }
+#endif
 }
 
 void FS::dList( vector<string> &list, TMdPrm *prm )
 {
+#ifdef _WIN32
+    char buf[512] = {0};
+    DWORD len = GetLogicalDriveStringsA(sizeof(buf) - 1, buf);
+    for(const char *drv = buf; len > 0 && *drv; drv += strlen(drv) + 1) {
+	UINT tp = GetDriveTypeA(drv);
+	if(tp != DRIVE_FIXED && tp != DRIVE_REMOVABLE && tp != DRIVE_REMOTE && tp != DRIVE_RAMDISK)
+	    continue;
+	ULARGE_INTEGER availBytes, totalBytes, freeBytes;
+	if(!GetDiskFreeSpaceExA(drv, &availBytes, &totalBytes, &freeBytes) || totalBytes.QuadPart == 0)
+	    continue;
+	string norm = drv;
+	for(size_t i = 0; i < norm.size(); ++i)
+	    if(norm[i] == '\\') norm[i] = '/';
+	list.push_back(norm);
+    }
+#else
     char name[512];
     char buf[1024], *s;
 
@@ -83,4 +129,5 @@ void FS::dList( vector<string> &list, TMdPrm *prm )
     }
 
     if(f && fclose(f) != 0) mess_warning(mod->nodePath().c_str(), _("Closing the file %p error '%s (%d)'!"), f, strerror(errno), errno);
+#endif
 }
