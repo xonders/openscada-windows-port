@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Out-of-tree build script for OpenSCADA Windows (MSYS2 UCRT64)
-# Stage 5 scope: Core + Sockets + SelfSystem + SSL + SQLite + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + System + FSArch + Special
+# Stage 6 scope: Core + Sockets + SelfSystem + SSL + DBs (SQLite/DBF/DBGate/ODBC/PostgreSQL/MySQL) + Archives (FSArch/DBArch) + QTStarter/QTCfg/Vision + VCAEngine + ModBus + LogicLev + JavaLikeCalc + DAQGate + OPC_UA + SNMP + System + Special
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -50,7 +50,13 @@ if [[ "${RUN_CONFIGURE}" == "1" || ! -f "${BUILD_DIR}/Makefile" ]]; then
         --disable-CoreLibVersion \
         --disable-AllModuls \
         --enable-SQLite \
+        --enable-DBF \
+        --enable-DBGate \
+        --enable-ODBC \
+        --enable-PostgreSQL \
+        --enable-MySQL \
         --enable-FSArch \
+        --enable-DBArch \
         --enable-JavaLikeCalc \
         --enable-DAQGate \
         --enable-ModBus \
