@@ -66,7 +66,11 @@ int TBasaDBF::LoadFile( char *Name )
     int hd;
     db_head db_head_temp;
 
+#ifdef O_BINARY
+    if((hd=open(Name,O_RDONLY|O_BINARY)) < 0) return -1;
+#else
     if((hd=open(Name,O_RDONLY)) < 0) return -1;
+#endif
     off_t f_len = lseek(hd, 0, SEEK_END);
     lseek(hd, 0, SEEK_SET);
     bool rdOk = read(hd, &db_head_temp, sizeof(db_head)) > 0;	// read of dbf-file header
@@ -109,7 +113,11 @@ int TBasaDBF::SaveFile( char *Name, int perm )
 {
     int hd;
 
+#ifdef O_BINARY
+    if((hd=open(Name,O_RDWR|O_CREAT|O_TRUNC|O_BINARY,perm)) <= 0) return -1;
+#else
     if((hd=open(Name,O_RDWR|O_CREAT|O_TRUNC,perm)) <= 0) return -1;
+#endif
     bool wrOK = write(hd,db_head_ptr,sizeof(db_head)) > 0 &&
 		write(hd,db_field_ptr,db_head_ptr->len_head-sizeof(db_head)-2) > 0 &&
 		write(hd,"\x0D\x00",2) > 0;

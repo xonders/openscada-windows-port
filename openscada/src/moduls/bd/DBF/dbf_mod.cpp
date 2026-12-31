@@ -129,9 +129,13 @@ void MBD::allowList( vector<string> &list ) const
     struct stat file_stat;
     DIR *IdDir = opendir(addr().c_str());
     if(IdDir == NULL) return;
+#ifdef _WIN32
+    while(dirent *scan_rez = readdir(IdDir)) {
+#else
     dirent  *scan_rez = NULL,
 	    *scan_dirent = (dirent*)malloc(offsetof(dirent,d_name) + NAME_MAX + 1);
     while(readdir_r(IdDir,scan_dirent,&scan_rez) == 0 && scan_rez) {
+#endif
 	nfile = scan_rez->d_name;
 	if(nfile == ".." || nfile == "." ||
 	    nfile.rfind(".") == string::npos || nfile.substr(nfile.rfind(".")) != ".dbf") continue;
@@ -139,7 +143,9 @@ void MBD::allowList( vector<string> &list ) const
 	if((file_stat.st_mode&S_IFMT) != S_IFREG) continue;
 	list.push_back(nfile.substr(0,nfile.rfind(".")));
     }
+#ifndef _WIN32
     free(scan_dirent);
+#endif
     closedir(IdDir);
 }
 
