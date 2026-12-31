@@ -41,9 +41,13 @@ From the **MSYS2 UCRT64** shell:
 ## Packaging a Standalone Portable Bundle
 From the **MSYS2 UCRT64** shell (after `build.sh`):
 ```bash
+# Full bundle (default, all 30 modules + busybox-w32 + MIBs)
 ./win32/package.sh
+
+# Lightweight Remote Client bundle (QTStarter, QTCfg, Vision, SQLite, SSL)
+PROFILE=client PKG_DIR=dist-win32/OpenSCADA-Client-Lite ./win32/package.sh
 ```
-This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) containing:
+The full profile creates a self-contained folder at `dist-win32/OpenSCADA-Client/` containing:
 - `openscada.exe` (Windows GUI subsystem — launches with no console window)
 - `openscada_con.exe` (Windows Console subsystem — for CLI `--help` and `openscada_debug.bat`)
 - `liboscada.dll` (with builtin `Transport.Sockets` and `Protocol.SelfSystem`)
@@ -51,20 +55,25 @@ This creates a self-contained folder at `dist-win32/OpenSCADA-Client/` (~82 MB) 
 - `mibs/` (standard Net-SNMP MIB `.txt` files loaded automatically by `DAQ.SNMP`)
 - `busybox.exe` (busybox-w32 64-bit UTF-8, GPLv2 — provides POSIX `sh` and core Unix applets for `Special.FLibSYS.sysCall`, executed silently via `CREATE_NO_WINDOW`)
 - Qt5 runtime DLLs (including `Qt5Svg.dll`), SQLite3 (`libsqlite3-0.dll`), PostgreSQL (`libpq.dll`), MariaDB/MySQL (`libmariadb.dll`), GD (`libgd.dll`), OpenSSL (`libssl-4-x64.dll`, `libcrypto-4-x64.dll`), FFTW3 (`libfftw3-3.dll`), platform/style/imageformats/iconengines/printsupport plugins, `qt.conf` (`DB.ODBC` uses Windows built-in `odbc32.dll`)
-- `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template), `icons/`, `locale/`
+- `oscada.xml` (base config, preserved across repackages unless `OVERWRITE_CONFIG=1`), `oscada_start.xml` (SQLite project template; `PROFILE=client` installs `oscada_start_client.xml` without `FSArch` or inbound listeners), `icons/`, `locale/`
 - `openscada.bat` and `openscada_debug.bat`
 
 The folder can be copied to any 64-bit Windows machine without installing MSYS2 or Qt.
 
-## Building the Windows Installer (NSIS)
+## Building the Unified Windows Installer (NSIS)
 From the **MSYS2 UCRT64** shell (after `build.sh`):
 ```bash
-./win32/make_installer.sh
+RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
 ```
-This stages a clean copy of the portable bundle (with the pristine default `oscada.xml`) and compiles a single LZMA-compressed 64-bit installer at `dist-win32/OpenSCADA-0.9.9-beta1-win64-setup.exe` (~24 MB):
+This stages a clean full copy of the portable bundle (with the pristine default `oscada.xml`), computes exact runtime DLL dependency sets dynamically via `ldd`, and compiles a single LZMA-compressed 64-bit installer at `dist-win32/OpenSCADA-0.9.9-beta2-win64-setup.exe`:
+- **Components page** with two presets plus automatic **Custom** mode:
+  - **Full (all 30 modules):** all modules, `busybox.exe`, Net-SNMP MIBs, and full `oscada_start.xml`
+  - **Remote Client:** Core + `DB.SQLite`, `UI.QTStarter`, `UI.QTCfg`, `UI.Vision`, and `Transport.SSL` (+ OpenSSL), using `oscada_start_client.xml`
+  - **Custom:** per-module checkboxes grouped by subsystem with automatic dependency selection (`UI.Web*` → `Protocol.HTTP`, `UI.WebVision` → `UI.VCAEngine`) and auto-managed runtime DLL sets (`OpenSSL`, `SNMP`, `PostgreSQL`, `MariaDB`, `libgd`)
 - Installs to `C:\Program Files\OpenSCADA` with Start Menu and Desktop shortcuts and embedded OpenSCADA icon
+- Cleans stale binaries/modules/MIBs/DLLs on reinstall so switching between Full, Client, and Custom leaves no orphans
 - Displays GPLv2 license and auto-selects Ukrainian or English wizard UI
-- On uninstall, removes only program files and keeps user projects in `%USERPROFILE%\.openscada\` untouched
+- On uninstall, removes only program files (including `mibs/`) and keeps user projects in `%USERPROFILE%\.openscada\` untouched
 - Customize version tag via `RELEASE_SUFFIX="" ./win32/make_installer.sh` or `APP_VERSION=0.9.9-beta2 ./win32/make_installer.sh`
 
 ## Running, Projects, & Remote OpenSCADA Stations

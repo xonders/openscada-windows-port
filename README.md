@@ -92,10 +92,20 @@ pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 
 # 3. Assemble standalone portable bundle -> dist-win32/OpenSCADA-Client/
 ./win32/package.sh
+# Or assemble the lightweight Remote Client profile (QTStarter, QTCfg, Vision, SQLite, SSL):
+# PROFILE=client PKG_DIR=dist-win32/OpenSCADA-Client-Lite ./win32/package.sh
 
-# 4. (Optional) Build NSIS installer -> dist-win32/OpenSCADA-*-win64-setup.exe
-./win32/make_installer.sh
+# 4. (Optional) Build unified NSIS installer (Full / Remote Client / Custom)
+RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
 ```
+
+### Unified Windows Installer Presets
+
+The NSIS installer (`dist-win32/OpenSCADA-*-win64-setup.exe`) provides one setup package with three installation modes:
+
+- **Full (all 30 modules):** complete desktop + web + DAQ + DB + archive + `busybox-w32` + Net-SNMP MIBs bundle.
+- **Remote Client:** lightweight workstation client with `Transport.Sockets`, `Protocol.SelfSystem`, `Transport.SSL` (OpenSSL), `DB.SQLite`, `UI.QTStarter`, `UI.QTCfg`, and `UI.Vision` (uses `oscada_start_client.xml` without `FSArch` or inbound server listeners).
+- **Custom:** per-module checkboxes grouped by subsystem with automatic dependency selection (`UI.Web*` → `Protocol.HTTP`, `UI.WebVision` → `UI.VCAEngine`) and auto-managed runtime DLL sets (`OpenSSL`, `SNMP`, `PostgreSQL`, `MariaDB`, `libgd`).
 
 See [`win32/README.md`](win32/README.md) for detailed packaging, runtime, and troubleshooting notes.
 

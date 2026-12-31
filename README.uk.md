@@ -92,10 +92,20 @@ pacman -S --needed --noconfirm $(grep -v '^#' win32/deps.txt | xargs)
 
 # 3. Формування автономної портативної теки -> dist-win32/OpenSCADA-Client/
 ./win32/package.sh
+# Або легкий профіль клієнта (QTStarter, QTCfg, Vision, SQLite, SSL):
+# PROFILE=client PKG_DIR=dist-win32/OpenSCADA-Client-Lite ./win32/package.sh
 
-# 4. (Опціонально) Створення NSIS-інсталятора -> dist-win32/OpenSCADA-*-win64-setup.exe
-./win32/make_installer.sh
+# 4. (Опціонально) Створення єдиного NSIS-інсталятора (Повна / Клієнт / Вибіркова)
+RELEASE_SUFFIX=-beta2 ./win32/make_installer.sh
 ```
+
+### Режими єдиного Windows-інсталятора
+
+NSIS-інсталятор (`dist-win32/OpenSCADA-*-win64-setup.exe`) об’єднує три варіанти встановлення в одному файлі:
+
+- **Повна версія (усі 30 модулів):** повний комплект Qt + Web + DAQ + БД + архіви + `busybox-w32` + MIB-файли Net-SNMP.
+- **Клієнт віддалених станцій:** легка робоча станція для підключення до віддалених серверів (`Transport.Sockets`, `Protocol.SelfSystem`, `Transport.SSL`/OpenSSL, `DB.SQLite`, `UI.QTStarter`, `UI.QTCfg`, `UI.Vision`; використовує `oscada_start_client.xml` без `FSArch` і серверних слухачів).
+- **Вибіркова:** індивідуальний вибір модулів по групах із автоматичним підключенням логічних залежностей (`UI.Web*` → `Protocol.HTTP`, `UI.WebVision` → `UI.VCAEngine`) та потрібних runtime DLL (`OpenSSL`, `SNMP`, `PostgreSQL`, `MariaDB`, `libgd`).
 
 Детальніше про структуру збірки, запуск і пакування див. у [`win32/README.md`](win32/README.md).
 
